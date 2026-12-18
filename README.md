@@ -29,11 +29,14 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
-### What's new in 0.1.1
+### What's new in 0.1.2
 
-- **Memory leak fixed:** once in a level, the game used about 1 MB more memory every frame until it
-  crashed after a few minutes, worst on handhelds such as the ROG Ally. Memory now stays flat.
-- The log now records the game's memory use every 10 seconds, to help with bug reports.
+- **Shader cache kept under Proton:** on Linux handhelds such as the ROG Ally, the saved shader cache
+  could be thrown away on every launch, so every shader was built again while you played. That cost
+  a lot of frame rate in busy areas such as the jungle. It's now kept between launches.
+- **Saves written straight to disk,** so quitting or a crash right after an autosave can't cut it short.
+  Every save is noted in the log.
+- 0.1.1 fixed a memory leak in levels that crashed the game after a few minutes.
 
 ## Features
 
