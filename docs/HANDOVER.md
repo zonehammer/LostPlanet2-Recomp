@@ -92,8 +92,13 @@ first run hit "Indirect call to 0x82515674" (a table right after its bctr).
 Open items seen so far:
 - Saves: fixed (XamContentGetCreator / XamContentGetDeviceName in kernel/content.cpp). New save,
   autosave over it and reload after a restart were tested; mission progress was not.
-- White picture in play at resolution_scale 3 (4K), HUD only; 1 and 2 are right. Not antialiasing,
-  filter, aniso or LP2_READBACK_RESOLVE=1. Cause unknown. No cap has been added.
+- White picture at resolution_scale 3 (4K): fixed. The game draws the 256x1 colour curve of its
+  final pass (PS 24E8F708B0086363) as three line primitives; host lines stay one host pixel thick,
+  so at 3x3 the line was in the middle row and the cleared (white) top row was sampled. Lines are
+  now expanded to the guest thickness with scaling (PipelineGeometryShader::kLineList in Xenia's
+  d3d12/pipeline_cache.cc). Any recomp on this Xenia patch has the same flaw with thin lines.
+- LP2_DUMP_RESOLVES=<folder> with LP2_DRAW_TRACE_AT=<s> saves what every resolve of the traced
+  frames wrote, to compare two runs step by step (how the above was found).
 - Short black frames ("GPU: black frame" in the log) at every resolution. Not looked at yet.
 - The game calls NtSuspendThread on running threads in a tight loop (130k times in 30 ms
   while loading the Guide); the runtime only counts suspends. It moves on, but check it.
