@@ -1517,7 +1517,7 @@ namespace
 #if !GAME_FR
         // Screen filter: a look laid over the final picture (off by default), as NeverDead.
         Label(L"Filter", 22, 428, 72);
-        Combo(kScreenFilter, 96, 426, 236, { L"Off", L"Hong Kong Grit (film grain)", L"Tequila Time (drained, red kept)", L"Comic Ink", L"Old Reel (old film)", L"Arcade (CRT)", L"Noir (black and white)", L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)));
+        Combo(kScreenFilter, 96, 426, 236, { L"Off", L"Film Grit (film grain)", L"Cold Front (drained, red kept)", L"Comic Ink", L"Old Reel (old film)", L"Arcade (CRT)", L"Noir (black and white)", L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)));
         Label(L"Strength", 362, 428, 56);
         Slider(kFilterStrength, kFilterStrengthValue, 420, 426, 200, 0, 100, clampIni("screen_filter_strength", 100, 0, 100), L"%");
 #endif

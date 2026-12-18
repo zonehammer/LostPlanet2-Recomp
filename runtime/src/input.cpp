@@ -223,6 +223,8 @@ namespace lp2
             }
         };
         const AutoPress& Auto() { static AutoPress a; return a; }
+        std::atomic<bool> s_scriptRunning{ false };
+        std::atomic<uint16_t> s_scriptButtons{ 0 };   // what the script holds now
 
         // ---- Recording and replay (LP2_RECORD_INPUT / LP2_REPLAY) ----
         // One line per change: seconds since launch, buttons (hex), LT, RT, LX, LY, RX, RY.
@@ -1262,7 +1264,10 @@ namespace lp2
             if (t > 0.3 && std::fmod(t, 0.4) < 0.1)
                 extra |= kA;
         }
-        Auto().Now(extra, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
+        uint16_t scripted = 0;
+        s_scriptRunning = Auto().Now(scripted, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
+        s_scriptButtons = scripted;
+        extra |= scripted;
         Replaying().Now(extra, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
 #ifdef _WIN32
         extra |= KeyboardButtons(out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
@@ -1322,6 +1327,11 @@ namespace lp2
     bool OverlayPadState(HostPadState& out)
     {
         out = {};
+        if (s_scriptRunning)   // LP2_AUTOPRESS drives the menu alone, so a test run is repeatable
+        {
+            out.buttons = s_scriptButtons;
+            return true;
+        }
         bool any = false;
         auto add = [&](const HostPadState& s) {
             any = true;
