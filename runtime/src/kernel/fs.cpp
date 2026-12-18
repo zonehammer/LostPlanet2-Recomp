@@ -806,8 +806,16 @@ GUEST_IMPORT(NtWriteFile)
             f->position = Ld64(offPtr);
         SeekTo(f->fp, f->position);
         put = std::fwrite(HostPtr(buffer), 1, length, f->fp);
+        // Straight to disk: the game keeps its save file open for the whole
+        // session and never closes or flushes it, so anything left in the C
+        // runtime's buffer was lost on quitting or a crash - a save cut short,
+        // which the game then refuses and makes again from scratch.
+        std::fflush(f->fp);
         f->position += put;
     }
+    if (f->guestPath.size() > 5 && _strnicmp(f->guestPath.c_str(), "save:", 5) == 0)
+        Log("Save: wrote %u bytes to %s at %llu", uint32_t(put), f->guestPath.c_str(),
+            (unsigned long long)(f->position - put));
     CompleteIo(ctx, Arg(ctx, 4), Arg(ctx, 1), Arg(ctx, 2), STATUS_SUCCESS, uint32_t(put));
     Ret(ctx, STATUS_SUCCESS);
 }

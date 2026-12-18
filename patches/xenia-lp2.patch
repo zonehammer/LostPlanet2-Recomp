@@ -23731,7 +23731,7 @@ index 000000000..f726e959b
 +
 +#endif  // XENIA_GPU_D3D12_WET_SMAA_TEX_H_
 diff --git a/src/xenia/gpu/d3d12/pipeline_cache.cc b/src/xenia/gpu/d3d12/pipeline_cache.cc
-index a81b19675..7359c14a4 100644
+index a81b19675..058ac0922 100644
 --- a/src/xenia/gpu/d3d12/pipeline_cache.cc
 +++ b/src/xenia/gpu/d3d12/pipeline_cache.cc
 @@ -13,6 +13,7 @@
@@ -23752,7 +23752,29 @@ index a81b19675..7359c14a4 100644
  #include "xenia/gpu/draw_util.h"
  #include "xenia/gpu/dxbc.h"
  #include "xenia/gpu/dxbc_shader_translator.h"
-@@ -692,6 +696,29 @@ void PipelineCache::InitializeShaderStorage(
+@@ -283,6 +287,10 @@ void PipelineCache::InitializeShaderStorage(
+     uint32_t magic_api;
+     uint32_t version_swapped;
+   } pipeline_storage_file_header;
++  // LP2: "a+" leaves the read position where the C runtime likes (Wine's at
++  // the end), and a header that can't be read discards the whole cache: start
++  // reading at the beginning explicitly.
++  xe::filesystem::Seek(pipeline_storage_file_, 0, SEEK_SET);
+   if (fread(&pipeline_storage_file_header, sizeof(pipeline_storage_file_header),
+             1, pipeline_storage_file_) &&
+       pipeline_storage_file_header.magic == pipeline_storage_magic &&
+@@ -367,6 +375,10 @@ void PipelineCache::InitializeShaderStorage(
+   } shader_storage_file_header;
+   // 'XESH'.
+   const uint32_t shader_storage_magic = 0x48534558;
++  // LP2: "a+" leaves the read position where the C runtime likes (Wine's at
++  // the end), and a header that can't be read discards the whole cache: start
++  // reading at the beginning explicitly.
++  xe::filesystem::Seek(shader_storage_file_, 0, SEEK_SET);
+   if (fread(&shader_storage_file_header, sizeof(shader_storage_file_header), 1,
+             shader_storage_file_) &&
+       shader_storage_file_header.magic == shader_storage_magic &&
+@@ -692,6 +704,29 @@ void PipelineCache::InitializeShaderStorage(
        ++pipelines_created;
      }
  
@@ -23782,7 +23804,7 @@ index a81b19675..7359c14a4 100644
      if (!creation_threads_.empty()) {
        CreateQueuedPipelinesOnProcessorThread();
        if (creation_threads_.size() > creation_thread_original_count) {
-@@ -793,6 +820,12 @@ void PipelineCache::ShutdownShaderStorage() {
+@@ -793,6 +828,12 @@ void PipelineCache::ShutdownShaderStorage() {
    shader_storage_title_id_ = 0;
  }
  
@@ -23795,7 +23817,7 @@ index a81b19675..7359c14a4 100644
  void PipelineCache::EndSubmission() {
    if (shader_storage_file_flush_needed_ ||
        pipeline_storage_file_flush_needed_) {
-@@ -809,6 +842,14 @@ void PipelineCache::EndSubmission() {
+@@ -809,6 +850,14 @@ void PipelineCache::EndSubmission() {
      shader_storage_file_flush_needed_ = false;
      pipeline_storage_file_flush_needed_ = false;
    }
@@ -23810,7 +23832,7 @@ index a81b19675..7359c14a4 100644
    if (!creation_threads_.empty()) {
      CreateQueuedPipelinesOnProcessorThread();
      // Await creation of all queued pipelines.
-@@ -1406,6 +1447,14 @@ bool PipelineCache::GetCurrentStateDescription(
+@@ -1406,6 +1455,14 @@ bool PipelineCache::GetCurrentStateDescription(
        case xenos::PrimitiveType::kQuadList:
          description_out.geometry_shader = PipelineGeometryShader::kQuadList;
          break;
@@ -23825,7 +23847,7 @@ index a81b19675..7359c14a4 100644
        default:
          description_out.geometry_shader = PipelineGeometryShader::kNone;
          break;
-@@ -1766,8 +1815,9 @@ void PipelineCache::CreateDxbcGeometryShader(
+@@ -1766,8 +1823,9 @@ void PipelineCache::CreateDxbcGeometryShader(
  
    uint32_t system_cbuffer_size_vector_aligned_bytes = 0;
  
@@ -23837,7 +23859,7 @@ index a81b19675..7359c14a4 100644
  
      // Constant types - float2 only.
      // Names.
-@@ -2309,6 +2359,13 @@ void PipelineCache::CreateDxbcGeometryShader(
+@@ -2309,6 +2367,13 @@ void PipelineCache::CreateDxbcGeometryShader(
        output_primitive_topology = dxbc::PrimitiveTopology::kTriangleStrip;
        max_output_vertex_count = 4;
        break;
@@ -23851,7 +23873,7 @@ index a81b19675..7359c14a4 100644
      default:
        assert_unhandled_case(key.type);
    }
-@@ -2358,6 +2415,7 @@ void PipelineCache::CreateDxbcGeometryShader(
+@@ -2358,6 +2423,7 @@ void PipelineCache::CreateDxbcGeometryShader(
  
    // At least 1 temporary register needed to discard primitives with NaN
    // position.
@@ -23859,7 +23881,7 @@ index a81b19675..7359c14a4 100644
    size_t dcl_temps_count_position_dwords = a.OpDclTemps(1);
  
    a.OpDclInputPrimitive(input_primitive);
-@@ -2694,6 +2752,98 @@ void PipelineCache::CreateDxbcGeometryShader(
+@@ -2694,6 +2760,98 @@ void PipelineCache::CreateDxbcGeometryShader(
        a.OpCutStream(stream);
      } break;
  
@@ -23958,7 +23980,7 @@ index a81b19675..7359c14a4 100644
      case PipelineGeometryShader::kQuadList: {
        // Build the triangle strip from the original quad vertices in the
        // 0, 1, 3, 2 order (like specified for GL_QUAD_STRIP).
-@@ -2996,6 +3146,23 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -2996,6 +3154,23 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
          state_desc.PS.pShaderBytecode = shaders::float24_truncate_ps;
          state_desc.PS.BytecodeLength = sizeof(shaders::float24_truncate_ps);
        }
@@ -23982,7 +24004,7 @@ index a81b19675..7359c14a4 100644
      }
    }
  
-@@ -3037,6 +3204,26 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -3037,6 +3212,26 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
        description.depth_bias_slope_scaled *
        float(std::max(render_target_cache_.draw_resolution_scale_x(),
                       render_target_cache_.draw_resolution_scale_y()));
@@ -24009,7 +24031,7 @@ index a81b19675..7359c14a4 100644
    state_desc.RasterizerState.DepthClipEnable =
        description.depth_clip ? TRUE : FALSE;
    uint32_t msaa_sample_count = uint32_t(1)
-@@ -3347,6 +3534,19 @@ void PipelineCache::CreationThread(size_t thread_index) {
+@@ -3347,6 +3542,19 @@ void PipelineCache::CreationThread(size_t thread_index) {
      {
        std::lock_guard<std::mutex> lock(creation_request_lock_);
        --creation_threads_busy_;
