@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.jpg" alt="Lost Planet 2 Recompiled - Project Frostbite, native PC port" width="100%"></p>
+
 # Lost Planet 2 Recompiled
 
 A native Windows port of **Lost Planet 2** (Xbox 360, 2010, Capcom) made by **static
@@ -27,7 +29,11 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
-## What's in it
+### What's new in 0.1.0
+
+The first release.
+
+## Features
 
 - **Frame rate:** 30 (the original), 40, 60, 120, 144, 165, 240, 360 or your monitor's. The game
   runs at the same speed at every rate. V-Sync with even frame pacing.
