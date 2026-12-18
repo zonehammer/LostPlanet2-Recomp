@@ -29,6 +29,15 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
+### What's new in 0.1.3
+
+- **Much faster on the processor:** a build that once failed to configure kept that failure's empty
+  settings, so the runtime and graphics emulator were built with no compiler optimisation at all. The
+  build now always optimises. On the test PC, a busy level with the frame rate uncapped went from 7 FPS
+  to over 200.
+- **HD texture work kept:** a small animated texture was enlarged again about 150 times a second. Each
+  enlarged frame is now kept and reused.
+
 ### What's new in 0.1.2
 
 - **Shader cache kept under Proton:** on Linux handhelds such as the ROG Ally, the saved shader cache

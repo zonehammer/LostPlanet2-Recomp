@@ -662,6 +662,33 @@ namespace lp2::prompts
         }
         if (!(img && uint32_t(img->w) == w * scale))
             img = nullptr;
+        // The enlarged picture depends only on what's there now: keep it. The game
+        // animates some of these (a 64x64 icon cycling through a dozen frames), and
+        // enlarging every frame again cost the GPU thread a third of its time.
+        static std::unordered_map<uint64_t, std::vector<uint8_t>> s_enlarged;
+        static size_t s_enlargedBytes = 0;
+        const uint64_t key = hash ^ (uint64_t(format) << 56) ^ (uint64_t(scale) << 48) ^
+                             (uint64_t(w) * 0x9E3779B97F4A7C15ull) ^ (uint64_t(h) << 24);
+        if (auto it = s_enlarged.find(key); it != s_enlarged.end())
+        {
+            *rgba = it->second;
+            return true;
+        }
+        struct Keep
+        {
+            uint64_t key;
+            std::vector<uint8_t>* out;
+            ~Keep()
+            {
+                if (s_enlargedBytes > (64u << 20))
+                {
+                    s_enlarged.clear();
+                    s_enlargedBytes = 0;
+                }
+                s_enlargedBytes += out->size();
+                s_enlarged[key] = *out;
+            }
+        } keep{ key, rgba };
         // Something else now at this address (or another set's size): the guest
         // texture itself, enlarged (bilinear). With an overlay, drawn over that.
         using namespace lp2::prompt_art;
