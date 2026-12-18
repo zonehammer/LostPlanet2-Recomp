@@ -22,7 +22,7 @@ derived from the game is ever committed.
 
 Work in progress, playable from the start of the campaign. It boots, plays its logos and
 cutscenes, saves, and runs Episode 1 with sound. The whole campaign has not been played through
-yet, and there is no release: build it by hand, as below.
+yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have the installer.
 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
@@ -46,6 +46,16 @@ Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, a
 - **Achievements** with pop-ups and a list.
 - **Languages:** English, German, French, Spanish and Italian.
 - A handheld preset, a shader cache, a controller test and a bug report button.
+
+## Installing (Windows 10/11, 64-bit)
+
+1. Download `LostPlanet2Setup.exe` from the
+   [latest release](https://github.com/zonehammer/LostPlanet2-Recomp/releases/latest).
+2. Run it and choose your own Lost Planet 2 (Xbox 360) disc image. It downloads the build tools and
+   builds the game on your PC, so allow about 20 GB of free space and some time.
+
+The installer is new for this game and has not been tried on a clean PC yet. If it fails, build by
+hand as below and please report it.
 
 ## Building by hand (Windows 10/11, 64-bit)
 
