@@ -389,7 +389,7 @@ def build_keyboard():
     for b in ('LT', 'RT'): pics['pad_' + b] = pad(b, 30, 42, 38)
     for b in ('START', 'BACK'): pics['pad_' + b] = pad(b, 56, 36, 32)
     for d in ('UP', 'DOWN', 'LEFT', 'RIGHT'):
-        pics['pad_DPAD_' + d] = pics['pad_MOVE_' + d] = draw_key(KEY_TEXT[d])
+        pics['pad_DPAD_' + d] = pics['pad_NAV_' + d] = pics['pad_MOVE_' + d] = draw_key(KEY_TEXT[d])
     for n, w, h in (('plus', 14, 14), ('press', 16, 20), ('press_left', 30, 24), ('press_right', 30, 24)):
         c = Pic(w, h); small(c, n, w / 2, h / 2); pics[n] = c.out()
     c = Pic(14, 40); slash(c, 7, 20, 36); pics['slash'] = c.out()
@@ -407,12 +407,12 @@ def build_keyboard():
     for name, (h, tw, th, w, hh, items, *k) in ICONS.items():
         k = min(k[0], 1) if k else 1
         L.append(f'icon {h} {w * X} {hh * X} 0 {tw * X} {th * X}')
-        arrows = [i for i in items if i[0] in cross]
+        arrows = [i for i in items if i[0].upper() in cross]
         slashed = any(i[0] == 'slash' for i in items)
         for i in items:
             b, cx, cy = i[:3]
             if b == 'PAD':
-                if not arrows: keys4('DPAD', cx, cy, 14 * k)
+                if not arrows: keys4('NAV', cx, cy, 14 * k)   # the D-pad's keys, never a mouse button
                 elif len(arrows) == 1: rect('DPAD_' + arrows[0][0].upper(), w / 2, cy, 30 * k, 30 * k)
                 else: rect('DPAD_LEFT', cx - 14 * k, cy, 25 * k, 25 * k); rect('DPAD_RIGHT', cx + 14 * k, cy, 25 * k, 25 * k)
             elif b == 'slash': rect('@slash', cx, cy, 14 * k, 40 * k)

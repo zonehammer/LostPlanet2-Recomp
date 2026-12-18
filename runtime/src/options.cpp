@@ -72,7 +72,9 @@ namespace lp2::options
 #define kFile IniFile()
         // Mouse button bindings: left, right, middle, back (X1), forward (X2).
         constexpr const char* kMouseKeys[5] = { "mouse_left", "mouse_right", "mouse_middle", "mouse_back", "mouse_forward" };
-        std::string s_mouseBind[5] = { "RT", "LT", "RTHUMB", "LB", "RB" };
+        std::string s_mouseBind[5] = { keybinds::kMouseButtons[0].fallback, keybinds::kMouseButtons[1].fallback,
+                                       keybinds::kMouseButtons[2].fallback, keybinds::kMouseButtons[3].fallback,
+                                       keybinds::kMouseButtons[4].fallback };
         std::mutex s_monitorLock;
         std::string s_monitor;   // display device name (\\.\DISPLAY2), empty = the main display
         std::string s_musicFolder;   // your music (empty = "music" next to the game)
@@ -272,7 +274,7 @@ namespace lp2::options
         std::fprintf(f, "# mouse_direct: 1 = the mouse turns the camera by how far it moves (no stick speed limit); 0 = the mouse acts as a stick\n");
         std::fprintf(f, "mouse_direct = %d\n", s_mouseDirect.load());
 #endif
-#if GAME_WET || GAME_DS || GAME_FR || GAME_JWSH
+#if GAME_WET || GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2
         std::fprintf(f, "# mouse_native: 1 = the mouse turns the third-person camera directly (native mouse look); 0 = through the right stick\n");
         std::fprintf(f, "mouse_native = %d\n", s_mouseNative.load());
 #endif
@@ -298,6 +300,8 @@ namespace lp2::options
         std::fprintf(f, "anisotropic_filtering = %d\n", s_aniso.load());
         std::fprintf(f, "# save_backups: 1 = copy the saves to game\\hdd\\save-backups at each start (the last 10 are kept)\n");
         std::fprintf(f, "save_backups = %d\n", s_autoBackup.load());
+        std::fprintf(f, "# controls: the version of the default keys (leave it)\n");
+        std::fprintf(f, "controls = %d\n", keybinds::kControlsVersion);
         std::fprintf(f, "# mouse buttons: A B X Y LB RB LT RT LTHUMB RTHUMB START BACK UP DOWN LEFT RIGHT or NONE\n");
         for (int i = 0; i < 5; i++)
             std::fprintf(f, "%s = %s\n", kMouseKeys[i], s_mouseBind[i].c_str());
@@ -460,6 +464,7 @@ namespace lp2::options
         if (f)
         {
             char line[1024];
+            int controls = 1;
             while (std::fgets(line, sizeof(line), f))
             {
                 char key[64], text[64], rest[192];
@@ -505,7 +510,8 @@ namespace lp2::options
                         }
                 if (std::sscanf(line, " %63[a-z0-9_] = %d", key, &value) != 2)
                     continue;
-                if (!std::strcmp(key, "fps")) s_fps = Valid(value);
+                if (!std::strcmp(key, "controls")) controls = value;
+                else if (!std::strcmp(key, "fps")) s_fps = Valid(value);
                 else if (!std::strcmp(key, "resolution_scale")) s_scale = Clamp(value, 1, 3);
                 else if (!std::strcmp(key, "antialiasing")) s_aa = Clamp(value, 0, 3);
                 else if (!std::strcmp(key, "filter")) s_filter = Clamp(value, 0, 3);
@@ -569,6 +575,18 @@ namespace lp2::options
                 else if (!std::strcmp(key, "show_fps")) s_showFps = value != 0;
                 else if (!std::strcmp(key, "fps60")) s_fps = value ? 60 : 30;   // earlier versions
             }
+            if (controls < keybinds::kControlsVersion)
+            {
+                std::lock_guard lock(s_keyLock);
+                for (int i = 0; i < keybinds::kActionCount; i++)
+                    if (s_keyBind[i] == keybinds::kOldKeys[i])
+                        s_keyBind[i] = keybinds::kActions[i].fallback;
+                for (int i = 0; i < 5; i++)
+                    if (s_mouseBind[i] == keybinds::kOldMouse[i])
+                        s_mouseBind[i] = keybinds::kMouseButtons[i].fallback;
+                s_keyVersion++;
+                Log("Options: the new default keys replace the old defaults");
+            }
             std::fclose(f);
         }
 #if !GAME_WET
@@ -577,8 +595,8 @@ namespace lp2::options
         // mouse look would take the mouse away from the right stick with no
         // hook to give it to.
         s_mouseDirect = false;
-#if !(GAME_DS || GAME_FR || GAME_JWSH)
-        s_mouseNative = false;   // Dark Sector: ds_mouselook.cpp; Fracture: mouselook.cpp; Lost Planet 2: jwsh_mouselook.cpp
+#if !(GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2)
+        s_mouseNative = false;   // Dark Sector: ds_mouselook.cpp; Fracture: mouselook.cpp; Lost Planet 2: lp2_mouselook.cpp
 #endif
         s_musicMode = 0;
 #if !GAME_FR

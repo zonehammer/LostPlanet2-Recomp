@@ -52,6 +52,7 @@
 //   FPS:n               change the frame rate option (0 = match the monitor)
 //   FOV:n               change the field of view (degrees)
 //   PROMPTS:n           change the button prompts option (0-3)
+//   MOUSE:x:y           move the mouse by that many counts (native mouse look only)
 //   KEYBOARD            open the text entry screen (XamShowKeyboardUI's) as a test
 //   EXIT                quit cleanly (logs "Autopress: script finished")
 // tools/soak_test.py uses this to play through the menus and the first level.
@@ -59,6 +60,9 @@
 // LP2_RECORD_INPUT=<file> records controller 0 (pads, keyboard and mouse, as the
 // game sees them) to a file; LP2_REPLAY=<file> plays such a recording back, at
 // the same times after launch (tools/soak_test.py --record).
+
+// LP2_AUTOPRESS MOUSE steps, for TakeLookDelta.
+static std::atomic<int> s_testMouseX{ 0 }, s_testMouseY{ 0 };
 
 namespace lp2
 {
@@ -80,8 +84,8 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Prompts, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Exit };
-            struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
+            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Exit };
+            struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; int mouseX = 0, mouseY = 0; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
             bool once = false;
@@ -156,6 +160,9 @@ namespace lp2
                         step.kind = Kind::Fov, step.trigger = std::atoi(part[1].c_str()), ok = true;
                     else if (part[0] == "PROMPTS" && part.size() == 2)
                         step.kind = Kind::Prompts, step.trigger = std::atoi(part[1].c_str()), ok = true;
+                    else if (part[0] == "MOUSE" && part.size() == 3)
+                        step.kind = Kind::Mouse, step.mouseX = std::atoi(part[1].c_str()),
+                        step.mouseY = std::atoi(part[2].c_str()), ok = true;
                     else if (part[0] == "KEYBOARD")
                         step.kind = Kind::Keyboard, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
@@ -229,6 +236,11 @@ namespace lp2
                             options::SetFps(st.trigger);
                         if (st.kind == Kind::Fov)
                             options::SetCameraFov(st.trigger);
+                        if (st.kind == Kind::Mouse)
+                        {
+                            s_testMouseX += st.mouseX;
+                            s_testMouseY += st.mouseY;
+                        }
                         if (st.kind == Kind::Prompts)
                             options::SetButtonPrompts(st.trigger);
                         if (st.kind == Kind::Keyboard)
@@ -1128,10 +1140,23 @@ namespace lp2
 #ifdef _WIN32
         StartRawMouse();
         std::lock_guard lock(s_mouseLock);
-        s_mouse.lastLook = std::chrono::steady_clock::now();
+        auto now = std::chrono::steady_clock::now();
+        const bool resumed = now - s_mouse.lastLook > std::chrono::milliseconds(300);
+        s_mouse.lastLook = now;
         long long rx = s_rawX.exchange(0), ry = s_rawY.exchange(0);
+        if (int tx = s_testMouseX.exchange(0), ty = s_testMouseY.exchange(0); tx || ty)
+        {
+            dx = tx;
+            dy = ty;
+            return true;
+        }
         if (!s_mouse.captured || !options::MouseAim())
             return false;
+        if (resumed)   // what moved while the camera wasn't asking (a menu, a scene) isn't a turn
+        {
+            s_mouse.lookX = s_mouse.lookY = 0;
+            return true;
+        }
         if (s_rawOk)
         {
             dx = double(rx);

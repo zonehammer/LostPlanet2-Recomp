@@ -80,11 +80,12 @@ Controllers: Xbox, PlayStation 4/5 (USB or Bluetooth), Switch Pro and others.
 PlayStation buttons map by position: Cross = A, Circle = B, Square = X,
 Triangle = Y, Options = Start, Share/Create or touchpad click = Back.
 
-Keyboard and mouse: WASD move, the mouse turns the camera and aims, left click RT,
-right click LT, Space A, Esc B, X / Y, Q / E bumpers, Z / C triggers, Left Shift / V
-stick clicks, Enter Start, Backspace Back, arrow keys D-pad. The cursor is hidden
-while you play; F1 or Alt+Tab frees it. With no controller connected, the game's
-button prompts show your keys and mouse buttons (Button prompts in the launcher or F1).
+Keyboard and mouse: WASD move, the mouse turns the camera and aims, left click shoot,
+right click grenade (left weapon in a VS), middle click zoom, Space jump, Left Shift
+melee / dash (Esc too, for back), F anchor, E swap / pick up weapon, R reload, Left Ctrl
+crouch, G grenade, Z / C quick turn, Enter or H harmonizer, Tab PDA, N night vision.
+The cursor is hidden while you play; F1 or Alt+Tab frees it. With no controller
+connected, the game's button prompts show your keys and mouse buttons (Button prompts in the launcher or F1).
 
 Quit to desktop: in the pause menu, hold Back (Backspace) for 1.5 seconds, or use
 the Quit to desktop button in the F1 overlay.

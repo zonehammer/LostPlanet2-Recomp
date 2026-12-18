@@ -461,15 +461,16 @@ namespace lp2::prompts
                 return pad.substr(1);
             if (pad == "LOOK")   // the right stick: the mouse turns the camera
                 return lp2::options::MouseAim() ? "mouse_move" : "pad_LOOK";
-            std::string mousePad = pad.compare(0, 5, "DPAD_") == 0 ? pad.substr(5) : pad;
-            if (lp2::options::MouseAim())
-                for (int b = 0; b < 5; b++)
-                    if (lp2::options::MouseBinding(b) == mousePad)
-                        return "mouse_" + std::to_string(b);
-            std::string id = pad;
+            const bool nav = pad.compare(0, 4, "NAV_") == 0;   // all four directions: only keys
+            std::string id = nav ? "dpad_" + pad.substr(4) : pad;
             for (auto& c : id)
                 c = char(std::tolower(static_cast<unsigned char>(c)));
             std::string key = FirstKey(id.c_str());
+            std::string mousePad = pad.compare(0, 5, "DPAD_") == 0 ? pad.substr(5) : pad;
+            if (lp2::options::MouseAim() && !nav)
+                for (int b = 0; b < 5; b++)   // (not every mouse has side buttons: the key first, then)
+                    if (lp2::options::MouseBinding(b) == mousePad && (b < 3 || key.empty()))
+                        return "mouse_" + std::to_string(b);
             return key.empty() ? "pad_" + pad : "key_" + key;
         }
 

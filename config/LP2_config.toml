@@ -541,3 +541,9 @@ functions = [
     { address = 0x83476B68, size = 0x60 },
 
 ]
+
+# Native mouse look (runtime/src/lp2_mouselook.cpp): the play camera's turn rates.
+[[midasm_hook]]
+name = "Lp2MouseLook"
+address = 0x832DD6C4
+registers = ["r10", "r11", "r28", "f0", "f28", "f31"]

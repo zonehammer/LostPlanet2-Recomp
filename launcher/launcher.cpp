@@ -114,7 +114,7 @@ namespace
     {
         kFps = 100, kResolution, kFullscreen, kShowFps,
         kFilter, kSharpness, kSharpnessValue, kAntialiasing,
-        kMouseAim, kSensitivity, kSensitivityValue, kInvertY, kVibration,
+        kMouseAim, kMouseNative, kSensitivity, kSensitivityValue, kInvertY, kVibration,
         kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kBrightnessValue, kContrast, kContrastValue, kGamma, kGammaValue, kSaturation, kSaturationValue, kScreenFilter, kFilterStrength, kFilterStrengthValue, kFov, kFovValue, kAsyncShaders, kShaderPreload, kLanguage,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
@@ -254,6 +254,7 @@ namespace
                     s_ini.SetString(std::string("key_") + lp2::keybinds::kActions[i].id, SelectedKey(i));
                 for (int b = 0; b < 5; b++)
                     s_ini.SetString(lp2::keybinds::kMouseButtons[b].id, SelectedMouse(b));
+                s_ini.Set("controls", lp2::keybinds::kControlsVersion);
                 CloseKeys();
                 return 0;
             case kKeysReset:
@@ -308,13 +309,19 @@ namespace
                                        s_window, nullptr, GetModuleHandleW(nullptr), nullptr);
         lp2::theme::DarkTitleBar(s_keysWindow);
         s_parent = s_keysWindow;
+        // A settings file from before the new default keys (as options.cpp): old defaults move on.
+        const bool oldKeys = s_ini.Get("controls", 1) < lp2::keybinds::kControlsVersion;
+        auto bound = [&](const std::string& key, const char* old, const char* fallback) {
+            std::string v = s_ini.GetString(key, fallback);
+            return oldKeys && v == old ? std::string(fallback) : v;
+        };
         for (int i = 0; i < lp2::keybinds::kActionCount; i++)
         {
             int x = (i % 2) * 280 + 12, y = (i / 2) * 30 + 12;
             Make(L"STATIC", Wide(lp2::keybinds::kActions[i].label).c_str(), SS_LEFT, x, y + 3, 120, 18, 0);
             Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 124, y, 136, 300, kKeyFirst + i);
             std::string key = std::string("key_") + lp2::keybinds::kActions[i].id;
-            SelectKey(i, s_ini.GetString(key, lp2::keybinds::kActions[i].fallback));
+            SelectKey(i, bound(key, lp2::keybinds::kOldKeys[i], lp2::keybinds::kActions[i].fallback));
         }
         int my = kRows * 30 + 18;
         Make(L"STATIC", L"Mouse buttons (each presses a controller button)", SS_LEFT, 12, my, 400, 18, 0);
@@ -323,7 +330,7 @@ namespace
             int x = (b % 2) * 280 + 12, y = my + 24 + (b / 2) * 30;
             Make(L"STATIC", Wide(lp2::keybinds::kMouseButtons[b].label).c_str(), SS_LEFT, x, y + 3, 120, 18, 0);
             Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 124, y, 136, 300, kMouseFirst + b);
-            SelectMouse(b, s_ini.GetString(lp2::keybinds::kMouseButtons[b].id, lp2::keybinds::kMouseButtons[b].fallback));
+            SelectMouse(b, bound(lp2::keybinds::kMouseButtons[b].id, lp2::keybinds::kOldMouse[b], lp2::keybinds::kMouseButtons[b].fallback));
         }
         int by = my + 24 + kMouseRows * 30 + 4;
         Make(L"BUTTON", L"Reset to defaults", BS_PUSHBUTTON | WS_TABSTOP, 12, by, 140, 28, kKeysReset);
@@ -574,6 +581,7 @@ namespace
         s_ini.Set("field_of_view", Pos(kFov));
         s_ini.Set("button_prompts", Selected(kPrompts));
         s_ini.Set("mouse_invert_y", Checked(kInvertY));
+        s_ini.Set("mouse_native", Checked(kMouseNative));
         s_ini.Set("vibration", Checked(kVibration));
         s_ini.Set("shader_cache", Checked(kShaderCache));
         s_ini.Set("video_mode", Checked(kVideoMode));
@@ -1484,7 +1492,8 @@ namespace
         Check(kInvertY, L"Invert Y", 230, 204, ini.Get("mouse_invert_y", 0) != 0, 100);
         Label(L"Mouse sensitivity", 22, 234);
         Slider(kSensitivity, kSensitivityValue, 136, 232, 150, 1, 200, ini.Get("mouse_sensitivity", 50), L"");
-        Check(kVibration, L"Vibration", 22, 264, ini.Get("vibration", 1) != 0, 100);
+        Check(kVibration, L"Vibration", 22, 264, ini.Get("vibration", 1) != 0, 84);
+        Check(kMouseNative, L"Native mouse", 108, 264, ini.Get("mouse_native", 1) != 0, 106);
         Make(L"BUTTON", L"Key / mouse...", BS_PUSHBUTTON | WS_TABSTOP, 216, 260, 110, 26, kKeyboard);
         Label(L"Field of view", 22, 294);
         // As options.h (kGameCameraFov, kMinCameraFov, kMaxCameraFov).

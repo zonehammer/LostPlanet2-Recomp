@@ -163,3 +163,17 @@ together from `layout.txt` and the keys bound at that moment.
 - `LP2_AUTOPRESS` `PROMPTS:n` changes the option in a test run.
 - `patches/xenia-lp2.patch` is made from the submodule: every edited file there must keep CRLF endings, or the patch
   doesn't apply.
+
+## Mouse and keyboard
+
+`runtime/src/lp2_mouselook.cpp`: a mid-asm hook (config/LP2_config.toml) at 0x832DD6C4 in `sub_832DD3F8`, the play
+camera's steering. f0 / f31 hold this frame's turn rates (radians per frame unit); the mouse's angle is added there, so the
+game's up / down limits, zoom slow-down, reticle margin and aim assist still apply. Mode 12 works its own rates out and keeps
+the stick. Found from the game's own table names (`CameraSpeedTbl`, read by `sub_832D84B0`).
+
+- Measured: 682 counts at sensitivity 50 should be 45 degrees. The camera turned 45.0 in that frame and settled at 41.4 a frame
+  or two later (one big jump; why it settles short isn't known, small movements weren't measured).
+- Not tried yet: riding a VS, mounted guns, the scope, a real mouse.
+- `LP2_AUTOPRESS` `MOUSE:x:y` feeds mouse counts; `LP2_MOUSE_TRACE=1` logs the camera; `LP2_NO_NATIVE_LOOK=1` turns it off.
+- Default keys follow the game's control type A:1 (`keybinds.h`). Settings files without `controls = 2` move every binding that
+  is still on its old default to the new one.

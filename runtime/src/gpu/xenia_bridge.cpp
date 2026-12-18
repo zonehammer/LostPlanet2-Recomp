@@ -2099,7 +2099,7 @@ namespace
                 bool invert = lp2::options::MouseInvertY();
                 if (RowCheck("Invert mouse Y", &invert, "Moving the mouse up looks down."))
                     lp2::options::SetMouseInvertY(invert);
-#if GAME_DS || GAME_FR || GAME_JWSH
+#if GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2
                 bool native = lp2::options::MouseNative();
                 if (RowCheck("Native mouse look", &native,
                              "The mouse turns the camera directly by an angle (no stick dead zone, acceleration or "
