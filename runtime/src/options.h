@@ -50,12 +50,16 @@ namespace lp2::options
     bool AchievementPopups();
     void SetAchievementPopups(bool v);
     bool Vibration();
-    // Testing cheats (Fracture: the game's own GodMode / InfiniteAmmo, ds_cheats.cpp).
+    // Cheats (lp2_cheats.cpp), all live and off by default.
     bool GodMode();
     void SetGodMode(bool v);
     bool InfiniteAmmo();
     void SetInfiniteAmmo(bool v);
-    // Lost Planet 2 cheats through the game's own settings (ini_override.cpp; next start).
+    bool InfiniteEnergy();   // thermal energy
+    void SetInfiniteEnergy(bool v);
+    bool InfiniteGauge();    // the Battle Gauge
+    void SetInfiniteGauge(bool v);
+    // Stranglehold's cheats (ini_override.cpp; next start).
     bool OneHitKills();
     void SetOneHitKills(bool v);
     bool InfiniteTequila();

@@ -118,7 +118,7 @@ namespace
         kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kBrightnessValue, kContrast, kContrastValue, kGamma, kGammaValue, kSaturation, kSaturationValue, kScreenFilter, kFilterStrength, kFilterStrengthValue, kFov, kFovValue, kAsyncShaders, kShaderPreload, kLanguage,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
-        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatOneHit, kCheatTequila, kCheatBombs,
+        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs,
         kMenuOpenSaves = 500, kMenuBackup, kMenuImportZip, kMenuImportFolder, kMenuClearShaders, kMenuFreeSpace,
 
         kKeyFirst = 300,                       // one combo per keybinds action
@@ -140,7 +140,7 @@ namespace
     HWND s_parent = nullptr;   // where Make() puts controls (the main window or the keyboard window)
 
     int s_bannerHeight = 0;
-#if GAME_FR || GAME_JWSH
+#if GAME_FR || GAME_JWSH || GAME_LP2
     constexpr int kCharacterRow = 64;    // Fracture's Character group (Jet's colours), Lost Planet 2's Cheats
 #else
     constexpr int kCharacterRow = 0;
@@ -596,6 +596,12 @@ namespace
             int pick = Selected(kLanguage);
             s_ini.Set("language", kLanguageIds[pick >= 0 && pick < 6 ? pick : 0]);
         }
+#if GAME_LP2
+        s_ini.Set("god_mode", Checked(kCheatGod));
+        s_ini.Set("infinite_ammo", Checked(kCheatAmmo));
+        s_ini.Set("infinite_energy", Checked(kCheatEnergy));
+        s_ini.Set("infinite_gauge", Checked(kCheatGauge));
+#endif
 #if GAME_JWSH
         s_ini.Set("god_mode", Checked(kCheatGod));
         s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
@@ -1545,6 +1551,17 @@ namespace
               clampIni("skin_colour", 0, 0, 11));
 #endif
 
+#if GAME_LP2
+        // Cheats (lp2_cheats.cpp, as the F1 menu's Cheats page)
+        {
+            const int y = 434 + kFilterRow;
+            Group(L"Cheats", 10, y, 670, 56);
+            Check(kCheatGod, L"God mode", 22, y + 22, ini.Get("god_mode", 0) != 0, 150);
+            Check(kCheatAmmo, L"Infinite ammo", 186, y + 22, ini.Get("infinite_ammo", 0) != 0, 150);
+            Check(kCheatEnergy, L"Infinite thermal energy", 350, y + 22, ini.Get("infinite_energy", 0) != 0, 160);
+            Check(kCheatGauge, L"Infinite Battle Gauge", 514, y + 22, ini.Get("infinite_gauge", 0) != 0, 160);
+        }
+#endif
 #if GAME_JWSH
         // Cheats (the game's own settings, applied when it starts)
         {

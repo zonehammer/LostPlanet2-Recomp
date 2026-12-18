@@ -2123,6 +2123,28 @@ namespace
             DrawKeyboard();
         }
 
+#if GAME_LP2
+        // Cheats (lp2_cheats.cpp): they work at once, in the middle of a mission too.
+        void TabCheats()
+        {
+            if (!BeginRows("cheats"))
+                return;
+            bool god = lp2::options::GodMode();
+            if (RowCheck("God mode", &god, "You and the VS you ride take no damage. Falling out of the level still kills."))
+                lp2::options::SetGodMode(god);
+            bool ammo = lp2::options::InfiniteAmmo();
+            if (RowCheck("Infinite ammo", &ammo, "Your weapons never run down or reload, and grenades never run out."))
+                lp2::options::SetInfiniteAmmo(ammo);
+            bool energy = lp2::options::InfiniteEnergy();
+            if (RowCheck("Infinite thermal energy", &energy, "Your thermal energy fills up the first time you use some, and stays full."))
+                lp2::options::SetInfiniteEnergy(energy);
+            bool gauge = lp2::options::InfiniteGauge();
+            if (RowCheck("Infinite Battle Gauge", &gauge, "Dying costs no Battle Gauge, so you can always come back."))
+                lp2::options::SetInfiniteGauge(gauge);
+            EndRows();
+        }
+#endif
+
 #if GAME_JWSH
         // Cheats: the game's own damage and Tequila settings (ini_override.cpp), read when it starts.
         void TabCheats()
@@ -2209,6 +2231,9 @@ namespace
                 { "Graphics", "Anti-aliasing, scaling and the look of the picture.", [&] { TabGraphics(); } },
                 { "Performance", "Frame rate and shader loading.", [&] { TabPerformance(); } },
                 { "Controls", "Controller, mouse and keyboard.", [&] { TabControls(); } },
+#if GAME_LP2
+                { "Cheats", "God mode, ammo, thermal energy and the Battle Gauge.", [&] { TabCheats(); } },
+#endif
                 { "Achievements", "What you have unlocked so far.", [&] { DrawAchievements(scale); } },
             };
             constexpr int count = int(std::size(sections));

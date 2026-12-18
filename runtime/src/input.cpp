@@ -1,4 +1,5 @@
 #include "game.h"
+#include "cheats.h"
 #include "input.h"
 #include "textentry.h"
 #include "log.h"
@@ -52,6 +53,8 @@
 //   FPS:n               change the frame rate option (0 = match the monitor)
 //   FOV:n               change the field of view (degrees)
 //   PROMPTS:n           change the button prompts option (0-3)
+//   CHEATS:n            god mode 1 + infinite ammo 2 + thermal energy 4 + Battle Gauge 8
+//   HURT:n SPEND:n GAUGE:n   take life, thermal energy or Battle Gauge (lp2_cheats.cpp)
 //   MOUSE:x:y           move the mouse by that many counts (native mouse look only)
 //   KEYBOARD            open the text entry screen (XamShowKeyboardUI's) as a test
 //   EXIT                quit cleanly (logs "Autopress: script finished")
@@ -84,7 +87,7 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Exit };
+            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Cheats, Hurt, Spend, Gauge, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; int mouseX = 0, mouseY = 0; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -160,6 +163,11 @@ namespace lp2
                         step.kind = Kind::Fov, step.trigger = std::atoi(part[1].c_str()), ok = true;
                     else if (part[0] == "PROMPTS" && part.size() == 2)
                         step.kind = Kind::Prompts, step.trigger = std::atoi(part[1].c_str()), ok = true;
+#if GAME_LP2
+                    else if (part.size() == 2 && (part[0] == "CHEATS" || part[0] == "HURT" || part[0] == "SPEND" || part[0] == "GAUGE"))
+                        step.kind = part[0] == "CHEATS" ? Kind::Cheats : part[0] == "HURT" ? Kind::Hurt : part[0] == "SPEND" ? Kind::Spend : Kind::Gauge,
+                        step.trigger = std::atoi(part[1].c_str()), ok = true;
+#endif
                     else if (part[0] == "MOUSE" && part.size() == 3)
                         step.kind = Kind::Mouse, step.mouseX = std::atoi(part[1].c_str()),
                         step.mouseY = std::atoi(part[2].c_str()), ok = true;
@@ -236,6 +244,21 @@ namespace lp2
                             options::SetFps(st.trigger);
                         if (st.kind == Kind::Fov)
                             options::SetCameraFov(st.trigger);
+#if GAME_LP2
+                        if (st.kind == Kind::Cheats)
+                        {
+                            options::SetGodMode(st.trigger & 1);
+                            options::SetInfiniteAmmo(st.trigger & 2);
+                            options::SetInfiniteEnergy(st.trigger & 4);
+                            options::SetInfiniteGauge(st.trigger & 8);
+                        }
+                        if (st.kind == Kind::Hurt)
+                            cheats::TestHurt(st.trigger);
+                        if (st.kind == Kind::Spend)
+                            cheats::TestSpend(st.trigger);
+                        if (st.kind == Kind::Gauge)
+                            cheats::TestGauge(st.trigger);
+#endif
                         if (st.kind == Kind::Mouse)
                         {
                             s_testMouseX += st.mouseX;
