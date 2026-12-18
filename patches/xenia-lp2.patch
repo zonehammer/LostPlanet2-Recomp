@@ -6727,7 +6727,7 @@ index 901d45925..7586e9560 100644
      return true;
    }
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
-index b96c200b9..d57740007 100644
+index b96c200b9..10d56e000 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 @@ -10,6 +10,7 @@
@@ -6907,7 +6907,7 @@ index b96c200b9..d57740007 100644
    desc.DepthOrArraySize = key.GetDepthOrArraySize();
    desc.MipLevels = key.mip_max_level + 1;
    desc.SampleDesc.Count = 1;
-@@ -1590,14 +1722,119 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1590,14 +1722,122 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
            IID_PPV_ARGS(&resource)))) {
      return nullptr;
    }
@@ -6986,8 +6986,11 @@ index b96c200b9..d57740007 100644
 +      uint32_t rows = std::min(rows_per_chunk, height - row);
 +      ID3D12Resource* upload_buffer;
 +      size_t upload_offset;
++      // The constant buffer pool is reclaimed by frame, not by submission:
++      // tagging a page with the (much larger) submission index kept it, and
++      // every page queued behind it, from ever being reused.
 +      uint8_t* mapping = pool.Request(
-+          command_processor_.GetCurrentSubmission(), size_t(row_pitch) * rows,
++          command_processor_.GetCurrentFrame(), size_t(row_pitch) * rows,
 +          D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT, &upload_buffer,
 +          &upload_offset, nullptr);
 +      if (!mapping) {
@@ -7029,7 +7032,7 @@ index b96c200b9..d57740007 100644
    TextureKey texture_key = d3d12_texture.key();
  
    DeferredCommandList& command_list =
-@@ -1644,6 +1881,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1644,6 +1884,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
    uint32_t texture_resolution_scale_y =
        texture_resolution_scaled ? draw_resolution_scale_y() : 1;
  
@@ -7089,7 +7092,7 @@ index b96c200b9..d57740007 100644
    // The loop counter can mean two things depending on whether the packed mip
    // tail is stored as mip 0, because in this case, it would be ambiguous since
    // both the base and the mips would be on "level 0", but stored in separate
-@@ -1721,6 +2011,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1721,6 +2014,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      level_host_slice_layout.Footprint.Width = xe::round_up(
          level_host_slice_layout.Footprint.Width * texture_resolution_scale_x,
          UINT(host_block_width));
@@ -7101,7 +7104,7 @@ index b96c200b9..d57740007 100644
      level_host_slice_layout.Footprint.Height = xe::round_up(
          level_host_slice_layout.Footprint.Height * texture_resolution_scale_y,
          UINT(host_block_height));
-@@ -1849,6 +2144,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1849,6 +2147,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
                                      block_height * texture_resolution_scale_y;
      load_constants.size_blocks[2] = level_depth;
      load_constants.height_texels = level_height;
@@ -7117,7 +7120,7 @@ index b96c200b9..d57740007 100644
  
      uint32_t group_count_x =
          (load_constants.size_blocks[0] +
-@@ -1946,8 +2250,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1946,8 +2253,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      } else {
        source_box_ptr = nullptr;
      }
@@ -7133,7 +7136,7 @@ index b96c200b9..d57740007 100644
                                          &location_source, source_box_ptr);
        location_dest.SubresourceIndex += texture_level_count;
        location_source.PlacedFootprint.Offset += host_slice_size;
-@@ -1956,6 +2266,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1956,6 +2269,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
  
    command_processor_.ReleaseScratchGPUBuffer(copy_buffer, copy_buffer_state);
  
@@ -7146,7 +7149,7 @@ index b96c200b9..d57740007 100644
    return true;
  }
  
-@@ -2031,6 +2347,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
+@@ -2031,6 +2350,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
    } else {
      desc.Format = GetDXGIUnormFormat(texture_key);
    }

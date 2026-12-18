@@ -47,6 +47,9 @@
 #include <string>
 #include <thread>
 #include <vector>
+#ifdef _WIN32
+#include <psapi.h>
+#endif
 
 #include "xenia/base/cvar.h"
 #include "xenia/gpu/render_target_cache.h"
@@ -3359,9 +3362,13 @@ namespace lp2::renderer
         return true;
     }
 
-    bool VideoMemory(uint64_t& usedMB, uint64_t& budgetMB)
+    bool VideoMemory(uint64_t& usedMB, uint64_t& budgetMB, uint64_t& systemMB, uint64_t& privateMB)
     {
+        systemMB = privateMB = 0;
 #ifdef _WIN32
+        PROCESS_MEMORY_COUNTERS_EX pmc{};
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc)))
+            privateMB = pmc.PrivateUsage >> 20;
         static IDXGIAdapter3* adapter = [] {
             IDXGIAdapter3* a3 = nullptr;
             if (IDXGIAdapter1* a = gpu_info::HighPerformanceAdapter())
@@ -3376,6 +3383,9 @@ namespace lp2::renderer
         {
             usedMB = memory.CurrentUsage >> 20;
             budgetMB = memory.Budget >> 20;
+            DXGI_QUERY_VIDEO_MEMORY_INFO system;
+            if (SUCCEEDED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &system)))
+                systemMB = system.CurrentUsage >> 20;
             return true;
         }
 #endif

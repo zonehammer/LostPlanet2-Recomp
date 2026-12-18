@@ -951,10 +951,12 @@ static void NotePerformance()
                 "targets %.2f + writing %.2f], texture loads %.2f, uploads %.2f, output %.2f), idle between "
                 "submissions %.2f",
                 busy, ms[0], ms[1], ms[2] + ms[7], ms[7], ms[2], ms[3], ms[4], ms[5], ms[6]);
-            uint64_t vramUsed, vramBudget;
-            if (lp2::renderer::VideoMemory(vramUsed, vramBudget))
-                Log("   Video memory: %llu MB used of %llu MB available%s", (unsigned long long)vramUsed,
-                    (unsigned long long)vramBudget, vramUsed > vramBudget ? " - OVER BUDGET (expect stutter)" : "");
+            uint64_t vramUsed, vramBudget, sysUsed, privUsed;
+            if (lp2::renderer::VideoMemory(vramUsed, vramBudget, sysUsed, privUsed))
+                Log("   Video memory: %llu MB used of %llu MB available%s; GPU data in system memory %llu MB; "
+                    "process private memory %llu MB", (unsigned long long)vramUsed, (unsigned long long)vramBudget,
+                    vramUsed > vramBudget ? " - OVER BUDGET (expect stutter)" : "", (unsigned long long)sysUsed,
+                    (unsigned long long)privUsed);
         }
         LogPacing(gameBins);
         start = now;

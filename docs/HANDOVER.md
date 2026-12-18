@@ -196,3 +196,19 @@ what is taken from the local players, their VS and its pilot.
 - The local tags v1.0.0 / v1.0.1 and `origin/main` are left over from the Stranglehold copy. Push `main` only, never `--tags`.
 - A new override of a guest function needs an empty twin in `ci/stub_ppc/ppc_recomp.0.cpp`, or GitHub's build fails to link.
   Check with a separate build folder: `cmake -S . -B ..\build_ci -G Ninja -DLP2_CI_STUB=ON`.
+
+## Fixed: memory leak in levels (ROG Ally logs of 0.1.0, 2026-12-18)
+
+- Symptom: once in a level, memory fell about 1 MB a frame (Ally: 10 GB to 5 GB in 100 s), then several threads crashed at once.
+  It happened on Windows too (private bytes +50 MB/s), so it was ours, not Proton.
+- Cause: `Lp2LoadHdTexture` (Xenia patch, d3d12_texture_cache.cc) took pages from the constant buffer pool tagged with
+  `GetCurrentSubmission()`, but that pool is reclaimed by *frame* (`frame_completed_`). The submission index is far larger,
+  so that page, and every page queued behind it, was never reused: a new 2 MB upload page every couple of frames.
+  Fix: tag with `GetCurrentFrame()`. Any request from `GetConstantBufferPool()` must use the frame index.
+- After the fix: GPU data in system memory stays at ~110-120 MB through 6 minutes of the user's own Ally input replayed
+  (their log's button presses turned into TAP steps), no crash. The crash is taken to be the leak running the Ally out of
+  GPU-visible memory; not yet confirmed on the Ally.
+- The 10 s performance log now also prints "GPU data in system memory" and "process private memory".
+- Editing a file covered by `patches/xenia-lp2.patch`: regenerate the patch right away (git diff of the submodule with
+  untracked files added -N, every line CRLF), or the next CMake configure re-applies the old patch and silently undoes it.
+- Two Steam virtual pads swap "player 1" many times a second at 4.5-5.8 s in the second Ally log (not looked at).
