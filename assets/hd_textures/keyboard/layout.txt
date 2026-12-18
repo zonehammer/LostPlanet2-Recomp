@@ -1,6 +1,7 @@
 # icon HASH w h 0 outw outh: drawn at w x h, then squeezed into the texture (outw x outh).
 # overlay HASH w h margin: drawn over the game's texture.
 # rect BUTTON (or @picture) x y w h: the key bound to it, on a cleared place (=BUTTON: not cleared); clear x y w h.
+# picture HASH: picture_HASH.png as it is (the keyboard and mouse on the controls screens).
 # A seventh number on a rect: the picture is made that much wider (percent).
 icon 0C078BD7867F3AD4 200 256 0 256 256
 rect A 4 60 192 136
@@ -286,3 +287,5 @@ overlay 927D91176DF325DC 256 128 0
 clear 64 16 136 92
 rect =MOVE_LEFT 34 18 92 92
 rect =MOVE_RIGHT 134 18 92 92
+picture 039088C3B332D4AE
+picture 95DFF2013C52A04D

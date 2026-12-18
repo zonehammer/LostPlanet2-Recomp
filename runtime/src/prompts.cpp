@@ -505,6 +505,15 @@ namespace lp2::prompts
                 int x = 0, y = 0, w = 0, h = 0, wide = 100;
                 if (std::sscanf(line.c_str(), "%15s", kind) != 1 || kind[0] == '#')
                     continue;
+                if (!std::strcmp(kind, "picture"))
+                {
+                    finish();
+                    cur = nullptr;
+                    if (std::sscanf(line.c_str(), "%15s %63s", kind, name) == 2)
+                        if (HdImage whole = ReadPng(dir / (std::string("picture_") + name + ".png")); whole.w)
+                            set[std::strtoull(name, nullptr, 16)] = std::move(whole);
+                    continue;
+                }
                 if (!std::strcmp(kind, "icon") || !std::strcmp(kind, "overlay"))
                 {
                     finish();
@@ -629,7 +638,7 @@ namespace lp2::prompts
             // now: the game reuses the memory, and an icon may be loaded there later.
             if (!img && ((format == 6 && IconSize(w, h)) || InASet(hash)))
             {
-                scale = 4;
+                scale = w >= 512 ? 2 : 4;   // (the title menu's controller picture: 2)
                 return true;
             }
 #endif

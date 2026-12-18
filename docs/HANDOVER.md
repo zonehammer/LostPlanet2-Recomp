@@ -158,8 +158,10 @@ together from `layout.txt` and the keys bound at that moment.
 - Textures with 0x40 in byte 4 of the .tex are packed, so they can't be hashed from the disc. Read them from the running game.
 - The option changes at once: `OnFrame` sees the option, the controller or a binding change and calls `RecheckTextures`,
   which marks every replaced texture outdated (`Texture::Lp2Outdate` in the Xenia patch).
-- Left as the game has them: the guide button, the Xbox 360 controller picture in the options, and the split-screen
-  HUD's own copies (ID781 / ID783, packed).
+- The controls screens' controller picture: `tools/pad_pictures.py` (run by make_prompt_icons.py) draws a PlayStation pad and a
+  keyboard and mouse; the Xbox set keeps the game's. Two textures: C_PAD (PDA, 256, squeezed sideways) and ID500_360_PAD
+  (title menu, Options > Controls > View Controls, 512). Test routes: in play BACK, RIGHT; main menu RIGHT x4, A, A, X.
+- Left as the game has them: the guide button and the split-screen HUD's own copies (ID781 / ID783, packed).
 - `LP2_AUTOPRESS` `PROMPTS:n` changes the option in a test run.
 - `patches/xenia-lp2.patch` is made from the submodule: every edited file there must keep CRLF endings, or the patch
   doesn't apply.

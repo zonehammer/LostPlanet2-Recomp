@@ -398,6 +398,7 @@ def build_keyboard():
     L = ['# icon HASH w h 0 outw outh: drawn at w x h, then squeezed into the texture (outw x outh).',
          '# overlay HASH w h margin: drawn over the game\'s texture.',
          '# rect BUTTON (or @picture) x y w h: the key bound to it, on a cleared place (=BUTTON: not cleared); clear x y w h.',
+         '# picture HASH: picture_HASH.png as it is (the keyboard and mouse on the controls screens).',
          '# A seventh number on a rect: the picture is made that much wider (percent).']
     cross = {'UP': (0, -1), 'DOWN': (0, 1), 'LEFT': (-1, 0), 'RIGHT': (1, 0)}
     def rect(n, cx, cy, w, h): L.append('rect %s %d %d %d %d' % (n, round((cx - w / 2) * X), round((cy - h / 2) * X), round(w * X), round(h * X)))
@@ -436,6 +437,8 @@ def build_keyboard():
             L.append(f'overlay {h} 512 512 0'); rect('=' + b, MASH_AT[0] + 22, MASH_AT[1] + 22, 64, 40)
     L.append(f'overlay {LSTICK} {64 * X} {32 * X} 0'); L.append('clear %d %d %d %d' % (16 * X, 4 * X, 34 * X, 23 * X))
     rect('=MOVE_LEFT', 20, 16, 23, 23); rect('=MOVE_RIGHT', 45, 16, 23, 23)
+    import pad_pictures
+    for h in pad_pictures.TEXTURES: L.append('picture ' + h)
     open(os.path.join(OUT, 'keyboard', 'layout.txt'), 'w', newline='\n').write('\n'.join(L) + '\n')
     return pics
 
@@ -452,4 +455,6 @@ def preview(sets, path):
 
 if __name__ == '__main__':
     sets = [build_pad('xbox', False), build_pad('playstation', True), build_keyboard()]
+    import pad_pictures
+    sets.append(pad_pictures.build(save))   # the controls screens' big picture
     if len(sys.argv) > 1: preview(sets, sys.argv[1])
