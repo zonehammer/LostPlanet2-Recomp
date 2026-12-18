@@ -46,6 +46,7 @@
 //   HOLD:RT:3           hold a button (or LT / RT) for 3 s
 //   MOVE:UP:3           left stick UP / DOWN / LEFT / RIGHT for 3 s
 //   LOOK:LEFT:1         right stick likewise
+//   MENU                open or close the F1 menu
 //   EXIT                quit cleanly (logs "Autopress: script finished")
 // tools/soak_test.py uses this to play through the menus and the first level.
 //
@@ -73,7 +74,7 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Tap, Wait, Hold, Move, Look, Exit };
+            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -141,6 +142,8 @@ namespace lp2
                     bool ok = false;
                     if (part[0] == "EXIT")
                         step.kind = Kind::Exit, step.seconds = 0, ok = true;
+                    else if (part[0] == "MENU")
+                        step.kind = Kind::Menu, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
                         step.kind = Kind::Wait, step.seconds = std::atof(part[1].c_str()), ok = true;
                     else if (part[0] == "HOLD" && part.size() == 3)
@@ -200,6 +203,8 @@ namespace lp2
                     {
                         s_logged = i;
                         Log("Autopress: step %zu of %zu", i + 1, steps.size());
+                        if (st.kind == Kind::Menu)
+                            renderer::ToggleOverlay();
                     }
                     bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2);
                     if (down)

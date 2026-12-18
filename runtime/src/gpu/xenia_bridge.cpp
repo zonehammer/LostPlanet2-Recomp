@@ -518,7 +518,7 @@ namespace
                              ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
                                  ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing |
                                  ImGuiWindowFlags_NoNav);
-                ImGui::TextColored(ImVec4(0.96f, 0.3f, 0.2f, 1.0f), "%.0f FPS", fps_);   // lantern red, as the launcher
+                ImGui::TextColored(ImVec4(0.15f, 0.75f, 0.80f, 1.0f), "%.0f FPS", fps_);   // teal, as the launcher
                 ImGui::End();
             }
 
@@ -629,8 +629,8 @@ namespace
             float alpha = float(std::min({ t / 0.3, (kPopupSeconds - t) / 0.5, 1.0 }));
             ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8 * scale);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2 * scale);   // a red edge (as the launcher)
-            ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.84f, 0.11f, 0.09f, 0.9f));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 2 * scale);   // a teal edge (as the launcher)
+            ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.15f, 0.75f, 0.80f, 0.9f));
             ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, 24 * scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
             ImGui::SetNextWindowBgAlpha(0.85f);
             ImGui::Begin("##achievement", nullptr,
@@ -644,7 +644,7 @@ namespace
                 ImGui::SameLine();
             }
             ImGui::BeginGroup();
-            ImGui::TextColored(ImVec4(0.92f, 0.22f, 0.22f, 1.0f), "Achievement unlocked - %uG", s_popup.gamerscore);
+            ImGui::TextColored(ImVec4(0.15f, 0.75f, 0.80f, 1.0f), "Achievement unlocked - %uG", s_popup.gamerscore);
             ImGui::TextUnformatted(s_popup.name.c_str());
             if (!s_popup.description.empty())
                 ImGui::TextDisabled("%s", s_popup.description.c_str());
@@ -834,7 +834,7 @@ namespace
             ImGui::SetNextWindowPos(ImVec2(em, io.DisplaySize.y - em), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
             ImGui::SetNextWindowBgAlpha(0.55f);
             ImGui::Begin("##photo", nullptr, flags);
-            ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "PHOTO MODE");
+            ImGui::TextColored(ImVec4(0.15f, 0.75f, 0.80f, 1.0f), "PHOTO MODE");
             ImGui::SameLine();
             ImGui::TextDisabled("  FOV %.0f%s", st.fov, st.fast ? "  - fast" : "");
             ImGui::Spacing();
@@ -875,7 +875,7 @@ namespace
             ImDrawList* draw = ImGui::GetWindowDrawList();
             ImVec2 p = ImGui::GetCursorScreenPos();
             float s = em, t = std::max(1.0f, em * 0.09f);
-            ImU32 col = ImGui::GetColorU32(progress > 0 ? ImVec4(0.95f, 0.35f, 0.35f, 1.0f) : ImVec4(0.92f, 0.92f, 0.93f, 1.0f));
+            ImU32 col = ImGui::GetColorU32(progress > 0 ? ImVec4(0.15f, 0.75f, 0.80f, 1.0f) : ImVec4(0.92f, 0.92f, 0.93f, 1.0f));
             draw->AddLine(ImVec2(p.x + s * 0.55f, p.y + s * 0.1f), ImVec2(p.x + s * 0.1f, p.y + s * 0.1f), col, t);
             draw->AddLine(ImVec2(p.x + s * 0.1f, p.y + s * 0.1f), ImVec2(p.x + s * 0.1f, p.y + s * 0.9f), col, t);
             draw->AddLine(ImVec2(p.x + s * 0.1f, p.y + s * 0.9f), ImVec2(p.x + s * 0.55f, p.y + s * 0.9f), col, t);
@@ -889,7 +889,7 @@ namespace
             ImGui::Text("Hold %s to quit to desktop", keyboard ? "Backspace" : "Back");
             if (progress > 0)
             {
-                ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.85f, 0.2f, 0.2f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.15f, 0.75f, 0.80f, 1.0f));
                 ImGui::ProgressBar(std::min(progress, 1.0f), ImVec2(-FLT_MIN, em * 0.3f), "");
                 ImGui::PopStyleColor();
             }
@@ -924,18 +924,18 @@ namespace
             st.ItemInnerSpacing = ImVec2(6, 4);
             st.WindowTitleAlign = ImVec2(0.0f, 0.5f);
             ImVec4* c = st.Colors;
-            // The launcher's palette (launcher/theme.h): Lantern Red - black lacquer, lantern red and gold.
+            // The launcher's palette (launcher/theme.h): night blue, menu teal and thermal orange.
             auto rgb = [](int r, int g, int b, float a = 1.0f) { return ImVec4(r / 255.0f, g / 255.0f, b / 255.0f, a); };
-            const ImVec4 bg = rgb(14, 11, 10, 0.97f), panel = rgb(34, 27, 23), panelHi = rgb(52, 40, 31),
-                         accent = rgb(214, 28, 22), accentHi = rgb(246, 76, 52), text = rgb(240, 232, 218),
-                         dim = rgb(170, 154, 130),   // Lantern Red, as launcher/theme.h
-                         deep = rgb(150, 16, 12);    // dark lantern red: light text stays readable on it
+            const ImVec4 bg = rgb(9, 14, 21, 0.97f), panel = rgb(23, 35, 48), panelHi = rgb(33, 54, 71),
+                         accent = rgb(38, 190, 204), accentHi = rgb(128, 236, 240), text = rgb(228, 238, 244),
+                         dim = rgb(144, 168, 182),   // as launcher/theme.h
+                         deep = rgb(10, 88, 102);    // dark teal: light text stays readable on it
             c[ImGuiCol_Text] = text;
             c[ImGuiCol_TextDisabled] = dim;
             c[ImGuiCol_WindowBg] = bg;
             c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-            c[ImGuiCol_PopupBg] = rgb(24, 19, 16, 0.98f);
-            c[ImGuiCol_Border] = rgb(82, 40, 34, 0.9f);
+            c[ImGuiCol_PopupBg] = rgb(14, 22, 32, 0.98f);
+            c[ImGuiCol_Border] = rgb(38, 68, 84, 0.9f);
             c[ImGuiCol_FrameBg] = panel;
             c[ImGuiCol_FrameBgHovered] = panelHi;
             c[ImGuiCol_FrameBgActive] = panelHi;
@@ -951,7 +951,7 @@ namespace
             c[ImGuiCol_Header] = panel;
             c[ImGuiCol_HeaderHovered] = panelHi;
             c[ImGuiCol_HeaderActive] = deep;
-            c[ImGuiCol_Separator] = rgb(82, 40, 34);
+            c[ImGuiCol_Separator] = rgb(38, 68, 84);
             c[ImGuiCol_Tab] = ImVec4(0, 0, 0, 0);
             c[ImGuiCol_TabHovered] = panelHi;
             c[ImGuiCol_TabActive] = deep;
@@ -1024,7 +1024,7 @@ namespace
             ImGui::TableNextColumn();
             ImGui::TableNextColumn();
             ImGui::PushTextWrapPos(0);
-            ImGui::TextColored(ImVec4(0.96f, 0.81f, 0.43f, 1.0f), "%s", text);   // gold highlight (as the launcher)
+            ImGui::TextColored(ImVec4(0.50f, 0.92f, 0.94f, 1.0f), "%s", text);   // lit teal (as the launcher)
             ImGui::PopTextWrapPos();
         }
 
@@ -1598,13 +1598,13 @@ namespace
                 return;
             }
             {
-                // Header: the title in bold red, the version beside it, a close
-                // button, and a red rule under it (as the launcher's banner edge).
+                // Header: the title in bold teal, the version beside it, a close
+                // button, and a teal rule under it (as the launcher's banner edge).
                 ImGui::PushFont(s_fontBold ? s_fontBold : ImGui::GetFont());
                 ImGui::SetWindowFontScale(1.3f);
-                ImGui::TextColored(ImVec4(0.9f, 0.14f, 0.1f, 1.0f), "LOST PLANET 2");
+                ImGui::TextColored(ImVec4(0.15f, 0.75f, 0.80f, 1.0f), "LOST PLANET 2");
                 ImGui::SameLine(0, em * 0.4f);
-                ImGui::TextColored(ImVec4(0.92f, 0.89f, 0.85f, 1.0f), "RECOMPILED");
+                ImGui::TextColored(ImVec4(0.89f, 0.93f, 0.96f, 1.0f), "RECOMPILED");
                 ImGui::SetWindowFontScale(1.0f);
                 ImGui::PopFont();
                 ImGui::SameLine();
@@ -1619,8 +1619,8 @@ namespace
                 ImVec2 a = ImGui::GetCursorScreenPos();
                 float w = ImGui::GetContentRegionAvail().x;
                 ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilledMultiColor(a, ImVec2(a.x + w, a.y + 2 * scale), IM_COL32(214, 28, 22, 255),
-                                            IM_COL32(100, 8, 6, 40), IM_COL32(100, 8, 6, 40), IM_COL32(214, 28, 22, 255));
+                dl->AddRectFilledMultiColor(a, ImVec2(a.x + w, a.y + 2 * scale), IM_COL32(38, 190, 204, 255),
+                                            IM_COL32(8, 62, 74, 40), IM_COL32(8, 62, 74, 40), IM_COL32(38, 190, 204, 255));
                 ImGui::Dummy(ImVec2(w, 4 * scale));
             }
             if (ImGui::BeginTabBar("tabs", ImGuiTabBarFlags_FittingPolicyResizeDown))
@@ -1701,8 +1701,8 @@ namespace
             }
             float quitWidth = ImGui::CalcTextSize("Quit to desktop").x + ImGui::GetStyle().FramePadding.x * 2;
             ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - quitWidth);
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.66f, 0.15f, 0.02f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.91f, 0.27f, 0.03f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.62f, 0.27f, 0.04f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.80f, 0.36f, 0.06f, 1.0f));
             if (ImGui::Button("Quit to desktop"))
                 ImGui::OpenPopup("Quit Lost Planet 2?");
             ImGui::PopStyleColor(2);

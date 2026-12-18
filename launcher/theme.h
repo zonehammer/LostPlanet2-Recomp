@@ -1,6 +1,6 @@
-// Lost Planet 2 launcher look, "Lantern Red": black lacquer, lantern-red headings,
-// checkboxes and sliders, gold highlights and a red Play button, after the
-// user's "Bullet Symphony" art (launcher_banner.jpg). The F1 menu uses the same palette
+// Lost Planet 2 launcher look, "E.D.N. III": night-blue panels, the teal of the
+// game's own menus for headings, checkboxes and sliders, and a thermal-orange Play
+// button, after launcher_banner.jpg. The F1 menu uses the same palette
 // (runtime/src/gpu/xenia_bridge.cpp, ApplyStyle). Names below still say "lava" for
 // the accent colour (kept from the Fracture launcher this comes from).
 //
@@ -25,18 +25,18 @@
 
 namespace lp2::theme
 {
-    constexpr COLORREF kBg = RGB(14, 11, 10);          // black lacquer
-    constexpr COLORREF kPanel = RGB(28, 22, 19);       // a section's panel
-    constexpr COLORREF kEdge = RGB(82, 40, 34);        // borders, slider track (dark lacquer red)
-    constexpr COLORREF kHover = RGB(46, 30, 27);
-    constexpr COLORREF kText = RGB(240, 232, 218);
-    constexpr COLORREF kDim = RGB(170, 154, 130);
-    constexpr COLORREF kDisabled = RGB(96, 86, 74);
-    constexpr COLORREF kLava = RGB(214, 28, 22);       // lantern red (the accent)
-    constexpr COLORREF kLavaHot = RGB(246, 76, 52);    // lit lantern, highlights
-    constexpr COLORREF kLavaDeep = RGB(100, 8, 6);     // dark lacquer
-    constexpr COLORREF kOnLava = RGB(252, 242, 236);   // text and ticks on the accent colour
-    constexpr COLORREF kOnPrimary = RGB(255, 244, 236);  // text on the lantern-red Play button
+    constexpr COLORREF kBg = RGB(9, 14, 21);           // night over the ice
+    constexpr COLORREF kPanel = RGB(17, 26, 37);       // a section's panel
+    constexpr COLORREF kEdge = RGB(38, 68, 84);        // borders, slider track
+    constexpr COLORREF kHover = RGB(27, 45, 60);
+    constexpr COLORREF kText = RGB(228, 238, 244);
+    constexpr COLORREF kDim = RGB(144, 168, 182);
+    constexpr COLORREF kDisabled = RGB(82, 98, 110);
+    constexpr COLORREF kLava = RGB(38, 190, 204);      // the game's menu teal (the accent)
+    constexpr COLORREF kLavaHot = RGB(128, 236, 240);  // lit teal, highlights
+    constexpr COLORREF kLavaDeep = RGB(8, 62, 74);     // dark teal
+    constexpr COLORREF kOnLava = RGB(6, 18, 26);       // text and ticks on the accent colour
+    constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the thermal-orange Play button
 
     inline HBRUSH Brush(COLORREF c)
     {
@@ -258,15 +258,15 @@ namespace lp2::theme
         FillRect(dc, &r, Brush(BackOf(button)));
         if (primary && !disabled)
         {
-            COLORREF top = down ? RGB(120, 10, 8) : hot ? RGB(236, 52, 36) : RGB(200, 28, 20);
-            COLORREF bottom = down ? RGB(56, 4, 2) : hot ? RGB(146, 14, 10) : RGB(116, 8, 6);
+            COLORREF top = down ? RGB(136, 60, 8) : hot ? RGB(226, 112, 26) : RGB(204, 92, 14);
+            COLORREF bottom = down ? RGB(82, 34, 4) : hot ? RGB(168, 72, 10) : RGB(140, 56, 6);
             FillGradient(dc, r, top, bottom);
-            Frame(dc, r, hot ? RGB(255, 226, 160) : RGB(120, 30, 0));
+            Frame(dc, r, hot ? RGB(255, 214, 150) : RGB(236, 138, 48));
         }
         else
         {
             RECT in = r;
-            FillRect(dc, &in, Brush(disabled ? kPanel : down ? RGB(70, 38, 18) : hot ? kHover : RGB(38, 34, 31)));
+            FillRect(dc, &in, Brush(disabled ? kPanel : down ? kLavaDeep : hot ? kHover : RGB(23, 35, 48)));
             Frame(dc, r, disabled ? kEdge : (hot || focus) ? kLava : kEdge);
         }
         wchar_t text[128] = {};
@@ -297,7 +297,7 @@ namespace lp2::theme
         if (radio)
         {
             HPEN ring = CreatePen(PS_SOLID, 1, disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge);
-            HGDIOBJ oldPen = SelectObject(dc, ring), oldBrush = SelectObject(dc, Brush(RGB(24, 21, 19)));
+            HGDIOBJ oldPen = SelectObject(dc, ring), oldBrush = SelectObject(dc, Brush(RGB(11, 18, 26)));
             Ellipse(dc, b.left, b.top, b.right, b.bottom);
             if (checked)
             {
@@ -313,7 +313,7 @@ namespace lp2::theme
         else if (checked && !disabled)
             FillGradient(dc, b, kLavaHot, kLava);
         else
-            FillRect(dc, &b, Brush(RGB(24, 21, 19)));
+            FillRect(dc, &b, Brush(RGB(11, 18, 26)));
         if (!radio)
             Frame(dc, b, disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge);
         if (checked && !radio)
@@ -332,7 +332,7 @@ namespace lp2::theme
         HFONT font = HFONT(SendMessageW(button, WM_GETFONT, 0, 0));
         HGDIOBJ old = SelectObject(dc, font);
         SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, disabled ? kDisabled : hot ? RGB(255, 236, 214) : kText);
+        SetTextColor(dc, disabled ? kDisabled : hot ? RGB(255, 255, 255) : kText);
         RECT t{ b.right + box / 2, r.top, r.right, r.bottom };
         DrawTextW(dc, text, -1, &t, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_HIDEPREFIX);
         SelectObject(dc, old);
@@ -369,7 +369,7 @@ namespace lp2::theme
             int cx = (t.left + t.right) / 2, cy = (t.top + t.bottom) / 2;
             RECT k{ cx - size / 2, cy - size / 2, cx - size / 2 + size, cy - size / 2 + size };
             HBRUSH fill = Brush(disabled ? kEdge : hot ? kLavaHot : kLava);
-            HPEN pen = CreatePen(PS_SOLID, 1, disabled ? kEdge : RGB(255, 214, 150));
+            HPEN pen = CreatePen(PS_SOLID, 1, disabled ? kEdge : RGB(206, 248, 250));
             HGDIOBJ oldBrush = SelectObject(dc, fill), oldPen = SelectObject(dc, pen);
             Ellipse(dc, k.left, k.top, k.right, k.bottom);
             SelectObject(dc, oldBrush);
@@ -553,7 +553,7 @@ namespace lp2::theme
         const double k = h / 150.0;   // drawn for 150 px high, scaled
         std::vector<float> r(size_t(w) * h), g(r.size()), b(r.size());
 
-        // Stone: warm dark grey with grain, darker at the edges.
+        // Rock: cold dark blue with grain, darker at the edges.
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
@@ -563,12 +563,12 @@ namespace lp2::theme
                 double vignette = std::clamp(1.0 - (nx * nx + ny * ny) * 0.75, 0.25, 1.0);
                 double v = (14 + n * 40 + grain * 9) * vignette;
                 size_t i = size_t(y) * w + x;
-                r[i] = float(v * 1.08);
-                g[i] = float(v * 0.97);
-                b[i] = float(v * 0.90);
+                r[i] = float(v * 0.62);
+                g[i] = float(v * 0.95);
+                b[i] = float(v * 1.30);
             }
 
-        // Cracks: branching random walks out from the title, gold in them.
+        // Cracks: branching random walks out from the title, teal light in them.
         std::vector<float> core(r.size()), heat(r.size());
         Rng rng{ 0x4A575348u };   // "LP2"
         struct Walker { double x, y, angle, width; int steps; };
@@ -625,9 +625,9 @@ namespace lp2::theme
             double c = core[i] * 0.85;
             // The stone darkens at the lip of a crack, then the glow and the molten core.
             double lip = std::min(1.0, heat[i] * 6.0) * (1 - c);
-            r[i] = float(r[i] * (1 - 0.45 * lip) + glow * 170 + c * 240);
-            g[i] = float(g[i] * (1 - 0.45 * lip) + glow * 118 + c * 196);
-            b[i] = float(b[i] * (1 - 0.45 * lip) + glow * 24 + c * 96);
+            r[i] = float(r[i] * (1 - 0.45 * lip) + glow * 20 + c * 120);
+            g[i] = float(g[i] * (1 - 0.45 * lip) + glow * 130 + c * 232);
+            b[i] = float(b[i] * (1 - 0.45 * lip) + glow * 145 + c * 238);
         }
 
         // Title.
@@ -649,49 +649,49 @@ namespace lp2::theme
                 size_t i = size_t(y) * w + x;
                 // Shadow / dark rim, then the outer glow.
                 double rim = std::clamp(edge[i] * 1.8 - title[i], 0.0, 1.0);
-                r[i] = float(r[i] * (1 - 0.7 * rim) + glow[i] * 170);
-                g[i] = float(g[i] * (1 - 0.7 * rim) + glow[i] * 110);
-                b[i] = float(b[i] * (1 - 0.7 * rim));
+                r[i] = float(r[i] * (1 - 0.7 * rim) + glow[i] * 14);
+                g[i] = float(g[i] * (1 - 0.7 * rim) + glow[i] * 112);
+                b[i] = float(b[i] * (1 - 0.7 * rim) + glow[i] * 128);
                 if (title[i] <= 0)
                     continue;
-                // Fill: pale gold at the top to deep gilt at the bottom, with a little grain.
+                // Fill: white ice at the top to deep teal at the bottom, with a little grain.
                 double t = std::clamp(double(y - top) / (bottom - top), 0.0, 1.0);
                 double grain = (Fbm(x / (6.0 * k), y / (6.0 * k), 31) - 0.5) * 22;
                 double fr, fg, fb;
                 if (t < 0.5)
                 {
                     double u = t / 0.5;
-                    fr = 255 - u * 20;
-                    fg = 236 - u * 60;
-                    fb = 170 - u * 110;
+                    fr = 240 - u * 120;
+                    fg = 252 - u * 32;
+                    fb = 255 - u * 27;
                 }
                 else
                 {
                     double u = (t - 0.5) / 0.5;
-                    fr = 235 - u * 95;
-                    fg = 176 - u * 86;
-                    fb = 60 - u * 44;
+                    fr = 120 - u * 100;
+                    fg = 220 - u * 100;
+                    fb = 228 - u * 90;
                 }
                 // Cracks show faintly through the letters.
                 double crack = std::min(1.0, core[i] * 0.7 + heat[i] * 0.2);
-                fr = fr * (1 - 0.4 * crack) + 60 * crack;
-                fg = fg * (1 - 0.4 * crack) + 40 * crack;
-                fb = fb * (1 - 0.4 * crack);
+                fr = fr * (1 - 0.4 * crack) + 8 * crack;
+                fg = fg * (1 - 0.4 * crack) + 50 * crack;
+                fb = fb * (1 - 0.4 * crack) + 60 * crack;
                 double a = title[i];
                 r[i] = float(r[i] * (1 - a) + (fr + grain) * a);
                 g[i] = float(g[i] * (1 - a) + (fg + grain * 0.6) * a);
                 b[i] = float(b[i] * (1 - a) + fb * a);
             }
 
-        // Lava line along the bottom edge, brightest in the middle.
+        // Teal line along the bottom edge, brightest in the middle.
         for (int y = h - std::max(2, int(3 * k)); y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 double t = 1 - std::abs(x - w * 0.5) / (w * 0.5);
                 size_t i = size_t(y) * w + x;
-                r[i] = float(r[i] * (1 - t) + 255 * t);
-                g[i] = float(g[i] * (1 - t) + (90 + 60 * t) * t);
-                b[i] = float(b[i] * (1 - t) + 10 * t);
+                r[i] = float(r[i] * (1 - t) + 38 * t);
+                g[i] = float(g[i] * (1 - t) + 190 * t);
+                b[i] = float(b[i] * (1 - t) + 204 * t);
             }
 
         BITMAPINFO bi{};
@@ -724,7 +724,7 @@ namespace lp2::theme
             HGDIOBJ oldFont = SelectObject(dc, font);
             SetTextCharacterExtra(dc, int(6 * k));
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, RGB(222, 208, 194));
+            SetTextColor(dc, RGB(198, 216, 226));
             SIZE size{};
             GetTextExtentPoint32W(dc, subtitle, int(wcslen(subtitle)), &size);
             int x = box.right - size.cx + int(6 * k);

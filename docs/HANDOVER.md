@@ -103,7 +103,7 @@ Open items seen so far:
 - The game calls NtSuspendThread on running threads in a tight loop (130k times in 30 ms
   while loading the Guide); the runtime only counts suspends. It moves on, but check it.
 - 37 stubbed imports (section 3); NetDll_XNetGetBroadcastVersionStatus is polled constantly.
-- Leftovers from Stranglehold to clean up in phase 6: the launcher's red "lantern" theme,
+- Leftovers from Stranglehold to clean up in phase 6:
   the FOV slider (no LP2 FOV hook yet), `assets/hd_textures` (Stranglehold's button icons,
   only used behind GAME_JWSH).
 
