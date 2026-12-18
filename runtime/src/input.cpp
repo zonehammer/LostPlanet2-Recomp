@@ -43,6 +43,7 @@
 // after launch (default 50, i.e. after the intro videos), repeated forever
 // unless it ends with EXIT. Steps, separated by commas:
 //   A, START, ...       tap the button (held 0.2 s; the step takes 2 s); A+B taps both
+//   TAP:DOWN:0.3        a quick tap (0.08 s), the next step 0.3 s after it
 //   WAIT:5              nothing for 5 s
 //   HOLD:RT:3           hold a button (or LT / RT) for 3 s
 //   MOVE:UP:3           left stick UP / DOWN / LEFT / RIGHT for 3 s
@@ -78,7 +79,7 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Exit };
+            enum class Kind { Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -156,6 +157,12 @@ namespace lp2
                         step.kind = Kind::Keyboard, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
                         step.kind = Kind::Wait, step.seconds = std::atof(part[1].c_str()), ok = true;
+                    else if (part[0] == "TAP" && part.size() == 3)
+                    {
+                        step.kind = Kind::QuickTap;
+                        step.seconds = std::atof(part[2].c_str());
+                        ok = Button(part[1], step.bits, step.trigger);
+                    }
                     else if (part[0] == "HOLD" && part.size() == 3)
                     {
                         step.kind = Kind::Hold;
@@ -232,7 +239,7 @@ namespace lp2
                             textentry::Open(std::move(r));
                         }
                     }
-                    bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2);
+                    bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2) || (st.kind == Kind::QuickTap && t < 0.08);
                     if (down)
                     {
                         bits |= st.bits;
@@ -251,6 +258,7 @@ namespace lp2
         const AutoPress& Auto() { static AutoPress a; return a; }
         std::atomic<bool> s_scriptRunning{ false };
         std::atomic<uint16_t> s_scriptButtons{ 0 };   // what the script holds now
+        std::atomic<int16_t> s_scriptLx{ 0 }, s_scriptLy{ 0 };
 
         // ---- Recording and replay (LP2_RECORD_INPUT / LP2_REPLAY) ----
         // One line per change: seconds since launch, buttons (hex), LT, RT, LX, LY, RX, RY.
@@ -1293,6 +1301,8 @@ namespace lp2
         uint16_t scripted = 0;
         s_scriptRunning = Auto().Now(scripted, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
         s_scriptButtons = scripted;
+        s_scriptLx = s_scriptRunning ? klx : int16_t(0);
+        s_scriptLy = s_scriptRunning ? kly : int16_t(0);
         extra |= scripted;
         Replaying().Now(extra, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
 #ifdef _WIN32
@@ -1356,6 +1366,8 @@ namespace lp2
         if (s_scriptRunning)   // LP2_AUTOPRESS drives the menu alone, so a test run is repeatable
         {
             out.buttons = s_scriptButtons;
+            out.lx = s_scriptLx;
+            out.ly = s_scriptLy;
             return true;
         }
         bool any = false;

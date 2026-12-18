@@ -565,7 +565,8 @@ namespace
         // Controller navigation for the F1 menu: every connected controller drives it
         // (d-pad or left stick move; left / right change the lit option, as in the
         // game's menus; right or A goes from the ring to the options, B back to the
-        // ring, then closes; LB / RB change section; right stick scrolls). Back +
+        // ring, then closes; down past the last one reaches the buttons at the foot;
+        // LB / RB change section; right stick scrolls). Back +
         // Start opens and closes it (input.cpp).
         static inline int s_tabCurrent = 0, s_tabRequest = -1, s_tabCount = 1;
         static inline uint16_t s_padPrev = 0;
@@ -574,6 +575,14 @@ namespace
         static inline int s_focusRow = 0, s_focusSection = 0;   // frames left to move the cursor there
         static inline int s_sectionLit = -1;        // the ring's section under the cursor
         static inline bool s_inOptions = false;     // the cursor is in the options panel
+        // The stops the controller makes going down: each option (and each line of the
+        // key list), then the buttons at the foot. A stop can hold several items side by side.
+        static inline int s_stopNow = -1, s_stopCount = 0;      // being drawn; last frame's number of them
+        static inline int s_stopOn = -1, s_colOn = 0, s_colsOn = 1;   // where the cursor is
+        static inline int s_stopWant = -1, s_colWant = 0;       // where it goes this frame
+        static inline int s_pendingVert = 0;
+        static inline bool s_footFromRing = false;
+        static inline float s_padScroll = 0;
 
         static inline uint16_t s_entryPressed = 0;   // buttons just pressed, for the text entry screen
         static inline bool s_entryArmed = false;     // false until the button that opened it is let go
@@ -595,53 +604,93 @@ namespace
                 s_entryArmed = p.buttons == 0;
                 p = {};
             }
-            struct Map { uint16_t bit; ImGuiKey key; };
-            static const Map kMap[] = {
-                { 0x1000, ImGuiKey_GamepadFaceDown }, { 0x2000, ImGuiKey_GamepadFaceRight },
-                { 0x4000, ImGuiKey_GamepadFaceLeft }, { 0x8000, ImGuiKey_GamepadFaceUp },
-                { 0x0001, ImGuiKey_GamepadDpadUp }, { 0x0002, ImGuiKey_GamepadDpadDown },
-                { 0x0004, ImGuiKey_GamepadDpadLeft }, { 0x0008, ImGuiKey_GamepadDpadRight },
+            // Which way the d-pad or the left stick points: one axis at a time, so pushing
+            // the stick down a little crooked doesn't also change an option.
+            static int s_side = 0, s_vert = 0;
+            static double s_sideNext = 0, s_vertNext = 0;
+            const int reachX = s_side ? 11000 : 17000, reachY = s_vert ? 11000 : 17000;
+            const bool mostlyX = std::abs(int(p.lx)) > std::abs(int(p.ly));
+            int vert = (p.buttons & 0x0002) ? 1 : (p.buttons & 0x0001) ? -1
+                       : !mostlyX && p.ly < -reachY ? 1 : !mostlyX && p.ly > reachY ? -1 : 0;
+            int side = vert ? 0 : (p.buttons & 0x0004) ? -1 : (p.buttons & 0x0008) ? 1
+                       : mostlyX && p.lx < -reachX ? -1 : mostlyX && p.lx > reachX ? 1 : 0;
+            // One step when it is pressed, then repeats while held.
+            const double time = ImGui::GetTime();
+            auto step = [time](int now, int& before, double& next, double repeat) {
+                bool fresh = now != before, go = now && (fresh || time >= next);
+                if (go || fresh)
+                    next = time + (fresh ? 0.4 : repeat);
+                before = now;
+                return go ? now : 0;
             };
-            // Left / right change the lit option or enter the options; ImGui only gets
-            // them elsewhere (an open list, a pop-up, the buttons at the foot).
+            const bool sideFresh = side != s_side;
+            const int goSide = step(side, s_side, s_sideNext, 0.09), goVert = step(vert, s_vert, s_vertNext, 0.12);
+
+            // The menu has its own order: the ring, the options from top to bottom, the
+            // buttons at the foot. ImGui picks whatever is nearest on the screen, which
+            // jumped between them; it only moves inside an open list, a pop-up, a slider
+            // being dragged and the text entry screen.
             const bool free = menu && !ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-            const bool onRow = free && s_rowFocusNext != 0, onRing = free && s_sectionLit >= 0;
-            int side = (p.buttons & 0x0004) || p.lx < -16000 ? -1 : (p.buttons & 0x0008) || p.lx > 16000 ? 1 : 0;
-            static int s_side = 0;
-            static double s_sideNext = 0;
             s_rowStep = 0;
-            if (side != s_side || (side && ImGui::GetTime() >= s_sideNext))
+            if (free && (goSide || goVert || p.buttons))
             {
-                s_sideNext = ImGui::GetTime() + (side != s_side ? 0.4 : 0.09);   // then repeats while held
-                if (onRow)
-                    s_rowStep = side;
-                else if (onRing && side > 0 && side != s_side)
-                    s_focusRow = 2;
+                ImGui::GetCurrentContext()->NavDisableHighlight = false;   // the controller's cursor, not the mouse's
+                ImGui::GetCurrentContext()->NavDisableMouseHover = true;
             }
-            s_side = side;
-            if (onRow || onRing)
+            if (free && s_focusRow > 0)
             {
-                p.buttons &= ~0x000C;
-                p.lx = 0;
+                if (goVert)
+                    s_pendingVert = goVert;   // still on its way into the options: move once there
             }
-            if (onRow && s_rowFocusNext == s_rowFirst)   // up from the first option stays there
+            else if (free)
             {
-                p.buttons &= ~0x0001;
-                p.ly = std::min<int16_t>(p.ly, 0);
+                const int down = goVert ? goVert : s_pendingVert, foot = s_stopCount - 1;
+                s_pendingVert = 0;
+                if (s_sectionLit >= 0 || s_focusSection > 0 || s_stopOn < 0)   // the ring (or nowhere: back to it)
+                {
+                    if (s_sectionLit < 0 && !s_focusSection)
+                    {
+                        if (down || goSide)
+                            s_focusSection = 2;
+                    }
+                    else if (down > 0 && s_tabCurrent == s_tabCount - 1)
+                    {
+                        s_focusSection = 0;
+                        s_stopWant = foot, s_colWant = 0, s_footFromRing = true;
+                    }
+                    else if (down && s_tabCurrent + down >= 0)
+                    {
+                        s_tabCurrent += down;
+                        s_focusSection = 2;
+                    }
+                    else if (goSide > 0 && sideFresh)
+                        s_focusRow = 2;
+                }
+                else if (down)
+                {
+                    if (down < 0 && s_stopOn == foot && (s_footFromRing || foot == 0))
+                        s_focusSection = 2;
+                    else if (s_stopOn + down >= 0 && s_stopOn + down <= foot)
+                    {
+                        s_stopWant = s_stopOn + down, s_colWant = s_stopOn == foot ? 0 : s_colOn;
+                        s_footFromRing = false;
+                    }
+                }
+                else if (goSide && s_rowFocusNext)
+                    s_rowStep = goSide;
+                else if (goSide)
+                    s_stopWant = s_stopOn, s_colWant = std::clamp(s_colOn + goSide, 0, s_colsOn - 1);
             }
-            for (const Map& m : kMap)
-                if (menu || m.bit == 0x1000 || m.bit <= 0x0008)
-                    io.AddKeyEvent(m.key, (p.buttons & m.bit) != 0);
-            auto stick = [&](ImGuiKey neg, ImGuiKey pos, int v) {
-                constexpr float kDead = 9000.0f;
-                float f = (std::abs(v) - kDead) / (32767.0f - kDead);
-                f = std::clamp(f, 0.0f, 1.0f);
-                io.AddKeyAnalogEvent(neg, v < 0 && f > 0, v < 0 ? f : 0.0f);
-                io.AddKeyAnalogEvent(pos, v > 0 && f > 0, v > 0 ? f : 0.0f);
-            };
-            stick(ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, p.lx);
-            stick(ImGuiKey_GamepadLStickDown, ImGuiKey_GamepadLStickUp, p.ly);
-            if (std::abs(int(p.ry)) > 9000)
+            const bool guided = menu && !free;
+            io.AddKeyEvent(ImGuiKey_GamepadFaceDown, (p.buttons & 0x1000) != 0);
+            io.AddKeyEvent(ImGuiKey_GamepadFaceRight, menu && (p.buttons & 0x2000) != 0);
+            io.AddKeyEvent(ImGuiKey_GamepadDpadUp, (guided || !menu) && goVert < 0);
+            io.AddKeyEvent(ImGuiKey_GamepadDpadDown, (guided || !menu) && goVert > 0);
+            io.AddKeyEvent(ImGuiKey_GamepadDpadLeft, (guided || !menu) && goSide < 0);
+            io.AddKeyEvent(ImGuiKey_GamepadDpadRight, (guided || !menu) && goSide > 0);
+            // The right stick scrolls the options (a list that is open: as the mouse wheel).
+            s_padScroll = free && std::abs(int(p.ry)) > 9000 ? -p.ry / 32767.0f * ImGui::GetFontSize() * 40 * io.DeltaTime : 0.0f;
+            if (!free && std::abs(int(p.ry)) > 9000)
                 io.AddMouseWheelEvent(0, p.ry / 32767.0f * 0.35f);
 
             uint16_t pressed = p.buttons & ~s_padPrev;
@@ -658,7 +707,7 @@ namespace
             // B with nothing open or being edited: back to the ring, or close the menu.
             if ((pressed & 0x2000) && free)
             {
-                if (s_inOptions)
+                if (s_inOptions || s_stopOn >= 0)
                     s_focusSection = 2;
                 else
                     lp2::renderer::ToggleOverlay();
@@ -765,7 +814,8 @@ namespace
                 lp2::options::SetAchievementPopups(popups);
             EndRows();
             ImGui::Spacing();
-            ImGui::BeginChild("##achievements", ImVec2(0, 0), true);
+            ImGui::BeginChild("##achievements", ImVec2(0, 0), true, ImGuiWindowFlags_NoNav);
+            Scroll();
             for (auto& a : list)
             {
                 if (auto* icon = AchievementIcon(a.imageId))
@@ -797,13 +847,21 @@ namespace
             ImGui::EndChild();
         }
 
+        static void Scroll()   // the right stick, in the window being drawn
+        {
+            if (s_padScroll != 0)
+                ImGui::SetScrollY(std::clamp(ImGui::GetScrollY() + s_padScroll, 0.0f, ImGui::GetScrollMaxY()));
+        }
+
         // Keyboard bindings: click an action, press a key. Right click clears it.
         static void DrawKeyboard()
         {
             namespace kb = lp2::keybinds;
             static int capture = -1;
             static bool held[kb::kKeyCount];
-            if (!ImGui::CollapsingHeader("Keyboard and mouse bindings"))
+            const bool openKeys = ImGui::CollapsingHeader("Keyboard and mouse bindings");
+            Stop();
+            if (!openKeys)
             {
                 capture = -1;
                 return;
@@ -845,6 +903,7 @@ namespace
                             held[k] = (GetAsyncKeyState(kb::kKeys[k].vk) & 0x8000) != 0;
 #endif
                     }
+                    Stop(i % 2);
                     if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
                     {
                         lp2::options::SetKeyBinding(i, "NONE");
@@ -873,8 +932,13 @@ namespace
                             pick = c;
                     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9);
                     std::string id = "##mouse" + std::to_string(b);
-                    if (ImGui::BeginCombo(id.c_str(), kb::kPadChoices[pick].label))
+                    const bool openList = ImGui::BeginCombo(id.c_str(), kb::kPadChoices[pick].label);
+                    if (!openList)
+                        Stop(b % 2);
+                    else
                     {
+                        if (b % 2 == 0)
+                            s_stopNow++;   // counted, so the order doesn't shift while the list is open
                         for (int c = 0; c < kb::kPadChoiceCount; c++)
                             if (ImGui::Selectable(kb::kPadChoices[c].label, c == pick))
                                 lp2::options::SetMouseBinding(b, kb::kPadChoices[c].name);
@@ -891,6 +955,7 @@ namespace
                     lp2::options::SetMouseBinding(b, kb::kMouseButtons[b].fallback);
                 capture = -1;
             }
+            Stop();
             ImGui::SameLine();
             ImGui::TextDisabled("Click, then press a key; right click clears. Two keys: lostplanet2.ini key_* = Q, F");
         }
@@ -1116,6 +1181,8 @@ namespace
         static inline bool s_rowLit = false;
         static inline ImGuiID s_rowId = 0, s_rowFocus = 0, s_rowFocusNext = 0, s_rowFirst = 0;
         static inline bool s_rowSeen = false;   // an option was drawn this frame
+        static inline const char* s_rowLabel = "";      // the option being drawn
+        static inline std::string s_cursorOn;           // the option under the cursor, for the trace
         static inline const char* s_hint = nullptr;   // the lit row's help, for the hint bar
 
         static bool BeginRows(const char* id)
@@ -1138,6 +1205,7 @@ namespace
             float em = ImGui::GetFontSize(), h = em * 1.9f, u = std::max(1.0f, em / 16.0f);
             ImVec2 lo = s_rowAt, hi(lo.x + s_rowWidth, lo.y + h);
             s_rowId = ImGui::GetID(label);
+            s_rowLabel = label;
             // One lit row: the controller's, or the mouse's once the mouse moves.
             s_rowLit = ImGui::GetCurrentContext()->NavDisableMouseHover
                            ? s_rowFocus == s_rowId
@@ -1172,8 +1240,24 @@ namespace
             ImGui::GetCurrentContext()->NavDisableHighlight = false;
             ImGui::GetCurrentContext()->NavDisableMouseHover = true;
         }
+        // After an item the controller can stop at; col > 0 is beside the one before.
+        static void Stop(int col = 0)
+        {
+            if (col == 0)
+                s_stopNow++;
+            if (s_stopWant == s_stopNow && (col == 0 || col == s_colWant))
+            {
+                FocusItem();
+                ImGui::ScrollToItem(ImGuiScrollFlags_KeepVisibleEdgeY);
+            }
+            if (ImGui::IsItemFocused())
+                s_stopOn = s_stopNow, s_colOn = col, s_colsOn = col + 1;
+            else if (s_stopOn == s_stopNow)
+                s_colsOn = std::max(s_colsOn, col + 1);
+        }
         static void RowItem()   // after a row's control: follow the controller's cursor
         {
+            Stop();
             if (!s_rowSeen)
             {
                 s_rowSeen = true;
@@ -1185,7 +1269,10 @@ namespace
                 }
             }
             if (ImGui::IsItemFocused())
+            {
                 s_rowFocusNext = s_rowId;
+                s_cursorOn = s_rowLabel;
+            }
         }
         static int RowStep() { return s_rowFocus == s_rowId ? s_rowStep : 0; }
         static void RowValue(const char* text, bool dimmed = false)
@@ -1245,7 +1332,10 @@ namespace
                     pick = (pick + count + step) % count;
             }
             else
+            {
                 s_rowFocusNext = s_rowId;
+                s_stopOn = ++s_stopNow, s_colOn = 0, s_colsOn = 1;
+            }
             ImGui::PopStyleColor(4);
             if (open)
             {
@@ -2131,6 +2221,8 @@ namespace
             s_rowFocus = s_rowFocusNext;
             s_rowFocusNext = 0;
             s_rowSeen = false;
+            s_stopNow = -1;
+            s_stopOn = -1;
 
             ImDrawList* dl = ImGui::GetWindowDrawList();
             const ImVec2 wp = ImGui::GetWindowPos(), we(wp.x + size.x, wp.y + size.y);
@@ -2309,7 +2401,10 @@ namespace
             ImGui::PushID(s_tabCurrent);   // each section keeps its own scroll position
             if (ImGui::BeginChild("options", ImVec2(we.x - panelX - em * 1.9f, bodyHi.y - panelTop - em * 0.7f), false,
                                   ImGuiWindowFlags_NavFlattened))
+            {
+                Scroll();
                 sections[s_tabCurrent].draw();
+            }
             s_inOptions = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
             s_focusRow = s_rowSeen ? s_focusRow : 0;
             ImGui::EndChild();
@@ -2339,12 +2434,17 @@ namespace
             ImGui::SetCursorScreenPos(ImVec2(wp.x + em * 1.4f, we.y - footH + (footH - em * 1.6f) * 0.5f));
             if (CutButton("Reset to defaults"))
                 ImGui::OpenPopup("Reset all options?");
+            Stop(0);
             ImGui::SameLine(0, em * 0.6f);
             if (CutButton("Handheld preset"))
                 ImGui::OpenPopup("Use the handheld preset?");
+            Stop(1);
             ImGui::SameLine(0, em * 0.6f);
             if (CutButton("Quit to desktop", true))
                 ImGui::OpenPopup("Quit Lost Planet 2?");
+            Stop(2);
+            s_stopCount = s_stopNow + 1;
+            s_stopWant = -1;
             {
                 int prompts = lp2::options::ButtonPrompts();   // 0 automatic, 2 PlayStation
                 bool pad = false, ps = prompts == 2;
@@ -2439,6 +2539,20 @@ namespace
                 if (CutButton("Cancel"))
                     ImGui::CloseCurrentPopup();
                 ImGui::EndPopup();
+            }
+            // LP2_MENU_TRACE=1: log where the cursor is whenever it moves (tests).
+            static const bool trace = std::getenv("LP2_MENU_TRACE") != nullptr;
+            if (trace)
+            {
+                static std::string before;
+                std::string now = std::string(sections[s_tabCurrent].name) + " / " +
+                                  (s_rowFocusNext ? "option " + s_cursorOn : s_sectionLit >= 0 ? std::string("ring")
+                                   : s_stopOn >= 0 && s_stopOn == s_stopCount - 1 ? "foot " + std::to_string(s_colOn)
+                                   : s_stopOn >= 0 ? "line " + std::to_string(s_stopOn) + "." + std::to_string(s_colOn)
+                                   : ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) ? std::string("pop-up") : std::string("elsewhere"));
+                if (now != before)
+                    lp2::renderer_host::Log(("F1 cursor: " + now).c_str());
+                before = now;
             }
             ImGui::End();
             if (!open)

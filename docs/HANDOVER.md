@@ -138,3 +138,11 @@ Command Prompt commands every rebuild; full release notes with every release.
 
 XenonRecomp, Xenia / Xenia Canary, FNC Reborn (fixes inherited through Fight Night).
 Lost Planet 2 is © Capcom.
+
+## F1 menu navigation
+
+The menu moves the controller's cursor itself (`FeedPad` and `Stop()` in `gpu/xenia_bridge.cpp`): the ring, the
+options from top to bottom, then the buttons at the foot. ImGui only moves it inside an open list, a pop-up, a
+slider being dragged and the text entry screen. Call `Stop()` after any new control that isn't a `Row...` one,
+or the controller can't reach it. `LP2_MENU_TRACE=1` logs "F1 cursor: section / option" on every move; drive it
+with `LP2_AUTOPRESS` (`TAP:DOWN:0.3`, `HOLD:DOWN:1`, `MOVE:DOWN:0.15`).
