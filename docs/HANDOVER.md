@@ -106,6 +106,15 @@ Open items seen so far:
 - Short black frames ("GPU: black frame" in the log) are the game's own menu screen changes:
   each follows a button press between the title and the lobby, none in play. Not a bug.
 - The mini-map box is empty at the start of Episode 1 by design (checked by the user).
+- Frame rate: the engine's frame timer (sub_82B0FFA0, lp2_fps.cpp) steps the world by real time,
+  30 steps a second, so game speed is the same at every rate. The log's "Game clock" line checks
+  it every 10 s. The timebase runs at 49.875 MHz, as the console's: the game corrects for that,
+  and at a plain 50 it was 0.25% fast.
+- Frame pacing: with V-Sync on and a rate that divides the display's, each frame is shown for
+  exactly that many refreshes. Present() holds 4 at most, so for 5 to 8 (30 FPS at 240 Hz) the
+  frame is presented twice. "screen refreshes [8:299]" in the log = 299 frames shown for 8 each,
+  measured by DXGI. Tested in a window on a 240 Hz screen; not in fullscreen or with G-Sync.
+- `FPS:n` in LP2_AUTOPRESS changes the frame rate in a test run.
 - Leftovers from Stranglehold to clean up in phase 6:
   the FOV slider (no LP2 FOV hook yet), `assets/hd_textures` (Stranglehold's button icons,
   only used behind GAME_JWSH).

@@ -25,9 +25,10 @@ namespace lp2::options
     namespace
     {
         // F6 cycles through these; 0 = the monitor's refresh rate.
-        constexpr int kRates[] = { 30, 60, 120, 144, 165, 240, 0 };
+        constexpr int kRates[] = { 30, 40, 60, 120, 144, 165, 240, 0 };
         constexpr int kMaxFps = 360;
         std::atomic<int> s_monitorHz{ 0 };   // read once, when "match monitor" is first used
+        std::atomic<bool> s_vsyncRunning{ false };   // V-Sync as this run started (a change needs a restart)
         std::atomic<float> s_pacedFps{ 0 };   // the frame limiter's target when frames are paced to the display (0: none)
         std::atomic<int> s_fps{ 30 };
         std::atomic<int> s_fpsOverride{ 0 };   // video mode: temporary 30 FPS (not saved)
@@ -110,7 +111,8 @@ namespace lp2::options
             int hz = s_monitorHz.load(std::memory_order_relaxed);
             if (!hz)
             {
-                hz = Clamp(os::DisplayRefreshRate(), 30, kMaxFps);
+                // Rounded from the exact rate: Windows calls 119.88 Hz "119".
+                hz = Clamp(int(std::lround(os::DisplayRefreshRateExact())), 30, kMaxFps);
                 s_monitorHz = hz;
             }
             return hz;
@@ -145,15 +147,15 @@ namespace lp2::options
             // aims at the display's exact rate (39.96 FPS at 119.88 Hz), a
             // hair faster so a frame is always waiting: at a plain 40 the
             // screen would fall a frame behind every 25 s.
-            // LP2_PRESENT_INTERVAL=0..4 forces the interval (a test).
+            // LP2_PRESENT_INTERVAL=0..8 forces the interval (a test).
             uint32_t interval = 0;
             float paced = 0;
             double hz = os::DisplayRefreshRateExact();
             if (const char* v = std::getenv("LP2_PRESENT_INTERVAL"))
-                interval = uint32_t(std::clamp(std::atoi(v), 0, 4));
-            else if (Vsync() && fps > 0)
+                interval = uint32_t(std::clamp(std::atoi(v), 0, 8));
+            else if (s_vsyncRunning && fps > 0)
             {
-                for (uint32_t n = 1; n <= 4; n++)
+                for (uint32_t n = 1; n <= 8; n++)
                     if (std::abs(hz / n - fps) < fps * 0.005)
                     {
                         interval = n;
@@ -163,7 +165,7 @@ namespace lp2::options
             if (interval && std::abs(hz / interval - fps) < fps * 0.005)
                 paced = float(hz / interval * 1.0002);
             s_pacedFps = paced;
-            renderer::SetPresentInterval(interval);
+            renderer::SetPresentInterval(interval, hz);
             // Fracture has no frame limiter of its own: it presents every second guest vblank,
             // so pacing runs the vblank at the paced rate instead.
             if (paced > 0)
@@ -599,6 +601,7 @@ namespace lp2::options
         if (const char* v = std::getenv("LP2_RES_SCALE"))
             s_scale = Clamp(std::atoi(v), 1, 3);
         s_scaleRunning = s_scale;
+        s_vsyncRunning = s_vsync != 0;
         renderer::SetResolutionScale(uint32_t(s_scale));
         if (const char* v = std::getenv("LP2_GPU_WAIT"))
             s_gpuWait = std::atoi(v) != 0;
@@ -786,6 +789,7 @@ namespace lp2::options
     void SetWidescreenHud(bool v) { s_widescreenHud = v; Save(); }
     bool HideBorders() { return s_hideBorders.load(std::memory_order_relaxed) != 0; }
     bool Vsync() { return s_vsync.load(std::memory_order_relaxed) != 0; }
+    bool UnevenPacing() { return s_vsyncRunning && PacedFps() <= 0; }
     float PacedFps() { return s_pacedFps.load(std::memory_order_relaxed); }
     int ButtonPrompts() { return s_buttonPrompts.load(std::memory_order_relaxed); }
     void SetButtonPrompts(int v) { s_buttonPrompts = Clamp(v, 0, 3); Save(); }

@@ -48,6 +48,7 @@
 //   MOVE:UP:3           left stick UP / DOWN / LEFT / RIGHT for 3 s
 //   LOOK:LEFT:1         right stick likewise
 //   MENU                open or close the F1 menu
+//   FPS:n               change the frame rate option (0 = match the monitor)
 //   KEYBOARD            open the text entry screen (XamShowKeyboardUI's) as a test
 //   EXIT                quit cleanly (logs "Autopress: script finished")
 // tools/soak_test.py uses this to play through the menus and the first level.
@@ -76,7 +77,7 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Keyboard, Exit };
+            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -146,6 +147,8 @@ namespace lp2
                         step.kind = Kind::Exit, step.seconds = 0, ok = true;
                     else if (part[0] == "MENU")
                         step.kind = Kind::Menu, ok = true;
+                    else if (part[0] == "FPS" && part.size() == 2)
+                        step.kind = Kind::Fps, step.trigger = std::atoi(part[1].c_str()), ok = true;
                     else if (part[0] == "KEYBOARD")
                         step.kind = Kind::Keyboard, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
@@ -209,6 +212,8 @@ namespace lp2
                         Log("Autopress: step %zu of %zu", i + 1, steps.size());
                         if (st.kind == Kind::Menu)
                             renderer::ToggleOverlay();
+                        if (st.kind == Kind::Fps)
+                            options::SetFps(st.trigger);
                         if (st.kind == Kind::Keyboard)
                         {
                             textentry::Request r;

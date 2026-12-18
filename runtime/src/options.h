@@ -159,6 +159,12 @@ namespace lp2::options
     // Frame pacing to the display (V-Sync, a cap that divides the refresh rate):
     // the frame rate the game's limiter should aim for, or 0.
     float PacedFps();
+    // V-Sync is on and the frame rate doesn't fit the display's refresh rate, so some
+    // frames stay up a refresh longer than others.
+    bool UnevenPacing();
+    // The game's own clock (lp2_fps.cpp) since the last call: how fast it ran against
+    // the real one (1 = the right speed), or 0 when it hasn't run.
+    double GameSpeed();
     // Button prompts: 0 = automatic (PlayStation with a PlayStation pad), 1 = Xbox, 2 = PlayStation.
     int ButtonPrompts();
     void SetButtonPrompts(int v);

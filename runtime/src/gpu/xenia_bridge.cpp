@@ -347,6 +347,10 @@ namespace
             for (;;)
             {
                 uint32_t hz = std::max<uint32_t>(xe::gpu::lp2_vsync_hz.load(), 60);
+                // A frame held for many refreshes must be queued while the one before
+                // is still up: look for it more often (nothing is drawn without one).
+                if (xe::ui::lp2_present_interval.load() > 4)
+                    hz = std::max<uint32_t>(hz, 240);
                 next += std::chrono::microseconds(1000000 / (hz + hz / 8));
                 auto now = std::chrono::steady_clock::now();
                 if (next < now)
@@ -1914,6 +1918,13 @@ namespace
                     std::snprintf(text, sizeof(text), "A video or cutscene is playing: %d FPS until it ends.", running);
                     Note(text);
                 }
+                else if (lp2::options::UnevenPacing())
+                {
+                    char text[120];
+                    std::snprintf(text, sizeof(text), "%d FPS doesn't divide into this %d Hz screen: with V-Sync on it won't be perfectly smooth.",
+                                  running, lp2::options::MonitorRefreshRate());
+                    Note(text);
+                }
             }
 #if !GAME_JWSH
             bool videoMode = lp2::options::VideoMode();
@@ -3187,8 +3198,9 @@ namespace lp2::renderer
 
     uint32_t EarlyVblanks() { return xe::gpu::lp2_early_vblanks.load(std::memory_order_relaxed); }
 
-    void SetPresentInterval(uint32_t n)
+    void SetPresentInterval(uint32_t n, double displayHz)
     {
+        xe::ui::lp2_display_period_ns = displayHz > 0 ? int64_t(1e9 / displayHz) : 0;
         if (xe::ui::lp2_present_interval.exchange(n) == n)
             return;
         char text[128];
@@ -3201,7 +3213,7 @@ namespace lp2::renderer
 
     bool PacingBins(int what, uint32_t bins[64])
     {
-        auto& src = what ? xe::gpu::lp2_flip_interval_ms : xe::gpu::lp2_swap_interval_ms;
+        auto& src = what == 2 ? xe::ui::lp2_shown_refreshes : what ? xe::gpu::lp2_flip_interval_ms : xe::gpu::lp2_swap_interval_ms;
         for (int i = 0; i < 64; i++)
             bins[i] = src[i].load(std::memory_order_relaxed);
         return true;

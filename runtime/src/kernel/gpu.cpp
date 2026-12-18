@@ -834,12 +834,12 @@ namespace lp2::prompts { void OnFrame(); }
 // when the average is right.
 static void LogPacing(uint32_t (&gameBins)[64])
 {
-    static uint32_t before[2][64] = {};
-    uint32_t bins[3][64];
+    static uint32_t before[3][64] = {};
+    uint32_t bins[4][64];
     std::memcpy(bins[0], gameBins, sizeof(gameBins));
     std::memset(gameBins, 0, sizeof(gameBins));
     bool have = true;
-    for (int w = 0; w < 2 && have; w++)
+    for (int w = 0; w < 3 && have; w++)
     {
         uint32_t now[64];
         have = lp2::renderer::PacingBins(w, now);
@@ -849,9 +849,9 @@ static void LogPacing(uint32_t (&gameBins)[64])
             before[w][i] = now[i];
         }
     }
-    static const char* const kNames[3] = { "game", "swaps", "flips" };
+    static const char* const kNames[4] = { "game", "swaps", "flips", "screen refreshes" };
     std::string line = "   Pacing (ms between frames: count):";
-    for (int w = 0; w < (have ? 3 : 1); w++)
+    for (int w = 0; w < (have ? 4 : 1); w++)
     {
         uint32_t total = 0;
         for (uint32_t n : bins[w])
@@ -904,8 +904,20 @@ static void NotePerformance()
     last = now;
     frames++;
     static uint32_t gameBins[64];   // the game's own frames (VdSwap), 1 ms bins
-    gameBins[std::min(int(ms + 0.5), 63)]++;
     int fps = lp2::options::Fps();
+    static int fpsBefore = fps;
+    if (fps != fpsBefore)           // a new frame rate: measure it on its own
+    {
+        fpsBefore = fps;
+        LogPacing(gameBins);        // closes the counters of the rate before
+        lp2::options::GameSpeed();
+        start = now;
+        frames = 1;
+        over = 0;
+        worst = 0;
+        return;
+    }
+    gameBins[std::min(int(ms + 0.5), 63)]++;
     double target = 1000.0 / (fps > 0 ? fps : 60);
     if (ms > target * 1.5)
         over++;
@@ -919,6 +931,8 @@ static void NotePerformance()
         Log("Performance: %.0f fps average (target %d), slowest frame %.1f ms, %u of %u frames late, %u sent early",
             (frames - 1) / span, fps, worst, over, frames - 1, early - earlyBefore);
         earlyBefore = early;
+        if (double speed = lp2::options::GameSpeed())
+            Log("   Game clock: %.2f%% of real time", speed * 100);
         // Where the GPU's time went in those frames (Direct3D 12).
         static uint64_t gpuBefore[8] = {}, gpuFramesBefore = 0;
         uint64_t gpu[8], gpuFrames;
