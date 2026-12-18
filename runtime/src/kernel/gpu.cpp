@@ -823,7 +823,7 @@ constexpr uint32_t kPm4XeSwap = 0x64;
 namespace lp2::fnc { void FrameTick(); }
 #endif
 
-#if GAME_FR
+#if GAME_FR || GAME_LP2
 namespace lp2::prompts { void OnFrame(); }
 #endif
 
@@ -883,7 +883,7 @@ static void NotePerformance()
 #if GAME_JWSH
     lp2::VideoPoll();   // movies at 30 FPS while one plays (kernel/fs.cpp)
 #endif
-#if GAME_FR
+#if GAME_FR || GAME_LP2
     lp2::prompts::OnFrame();   // button icons follow the input device
 #endif
 #if GAME_FNC

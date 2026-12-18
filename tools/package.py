@@ -106,7 +106,7 @@ F10  start / stop the profiler (profile.txt, for bug reports)
 
 There's no console window; to watch the log while playing, start it with
 LostPlanet2Recomp.exe --console. Settings are saved in lostplanet2.ini next to LostPlanet2Recomp.exe. Some (resolution,
-language, button prompts) apply at the next start. The first start picks settings to
+language) apply at the next start. The first start picks settings to
 suit your graphics card.
 
 Saves, achievements, shader cache

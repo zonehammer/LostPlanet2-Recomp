@@ -1647,7 +1647,7 @@ namespace
                 static const char* kNames[] = { "Automatic", "Xbox", "PlayStation", "Keyboard / mouse" };
                 int pick = lp2::options::ButtonPrompts();
                 if (RowCombo("Button prompts", &pick, kNames, 4,
-#if GAME_FR
+#if GAME_FR || GAME_LP2
                              "Automatic: keyboard and mouse keys with no controller connected, PlayStation symbols "
                              "with a PlayStation controller, Xbox otherwise. Changes straight away."))
 #else
@@ -2919,7 +2919,7 @@ namespace lp2::renderer
             lp2::renderer_host::WorldTextureSeen(phys, data, format, w, h, tiled, endian, pitch, mipPhys, mipData,
                                                  mipSize, baseSize);
         };
-        if (GAME_JWSH)
+        if (GAME_JWSH || GAME_LP2)
             xe::gpu::lp2_texture_replace = [](uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian,
                                                uint32_t pitch, const uint8_t* data, uint32_t& scale,
                                                std::vector<uint8_t>* rgba) {
@@ -3567,6 +3567,7 @@ namespace lp2::renderer
     void RecheckTextures()
     {
         xe::gpu::lp2_texture_recheck = true;
+        xe::gpu::lp2_texture_hd_refresh = true;
     }
 
     void RequestTextureDump()

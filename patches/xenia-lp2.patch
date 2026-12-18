@@ -3568,7 +3568,7 @@ index 8f6087b05..47c87eec0 100644
  
  static void set_name(HANDLE thread, const std::string_view name) {
 diff --git a/src/xenia/gpu/command_processor.cc b/src/xenia/gpu/command_processor.cc
-index ce08d19bd..993b9eef9 100644
+index ce08d19bd..5a67b6556 100644
 --- a/src/xenia/gpu/command_processor.cc
 +++ b/src/xenia/gpu/command_processor.cc
 @@ -9,6 +9,15 @@
@@ -3595,7 +3595,7 @@ index ce08d19bd..993b9eef9 100644
  #include "xenia/gpu/xenos.h"
  #include "xenia/kernel/kernel_state.h"
  #include "xenia/kernel/user_module.h"
-@@ -32,6 +42,364 @@
+@@ -32,6 +42,365 @@
  namespace xe {
  namespace gpu {
  
@@ -3870,6 +3870,7 @@ index ce08d19bd..993b9eef9 100644
 +                         bool, uint32_t, uint32_t, uint32_t, uint8_t*, uint32_t,
 +                         uint32_t) = nullptr;
 +std::atomic<bool> lp2_texture_recheck{false};
++std::atomic<bool> lp2_texture_hd_refresh{false};
 +bool (*lp2_texture_replace)(uint32_t, uint32_t, uint32_t, bool, uint32_t,
 +                             uint32_t, const uint8_t*, uint32_t&,
 +                             std::vector<uint8_t>*) = nullptr;
@@ -3960,7 +3961,7 @@ index ce08d19bd..993b9eef9 100644
  using namespace xe::gpu::xenos;
  
  CommandProcessor::CommandProcessor(GraphicsSystem* graphics_system,
-@@ -244,6 +612,7 @@ void CommandProcessor::WorkerThreadMain() {
+@@ -244,6 +613,7 @@ void CommandProcessor::WorkerThreadMain() {
        xe::store_and_swap<uint32_t>(
            memory_->TranslatePhysical(read_ptr_writeback_ptr_), read_ptr_index_);
      }
@@ -3968,7 +3969,7 @@ index ce08d19bd..993b9eef9 100644
  
      // FIXME: We're supposed to process the WAIT_UNTIL register at this point,
      // but no games seem to actually use it.
-@@ -349,6 +718,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
+@@ -349,6 +719,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
        uint32_t scratch_addr = regs.values[XE_GPU_REG_SCRATCH_ADDR];
        uint32_t mem_addr = scratch_addr + (scratch_reg * 4);
        xe::store_and_swap<uint32_t>(memory_->TranslatePhysical(mem_addr), value);
@@ -3976,7 +3977,7 @@ index ce08d19bd..993b9eef9 100644
      }
    } else {
      switch (index) {
-@@ -633,6 +1003,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
+@@ -633,6 +1004,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
    }
  }
  
@@ -4003,7 +4004,7 @@ index ce08d19bd..993b9eef9 100644
  bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
    // Type-0 packet.
    // Write count registers in sequence to the registers starting at
-@@ -650,6 +1040,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
+@@ -650,6 +1041,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
  
    uint32_t base_index = (packet & 0x7FFF);
    uint32_t write_one_reg = (packet >> 15) & 0x1;
@@ -4017,7 +4018,7 @@ index ce08d19bd..993b9eef9 100644
    for (uint32_t m = 0; m < count; m++) {
      uint32_t reg_data = reader->ReadAndSwap<uint32_t>();
      uint32_t target_index = write_one_reg ? base_index : base_index + m;
-@@ -743,21 +1140,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
+@@ -743,21 +1141,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
        break;
      case PM4_MEM_WRITE:
        result = ExecutePacketType3_MEM_WRITE(reader, packet, count);
@@ -4044,7 +4045,7 @@ index ce08d19bd..993b9eef9 100644
        break;
      case PM4_DRAW_INDX:
        result = ExecutePacketType3_DRAW_INDX(reader, packet, count);
-@@ -932,11 +1334,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
+@@ -932,11 +1335,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
    uint32_t frontbuffer_ptr = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_width = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_height = reader->ReadAndSwap<uint32_t>();
@@ -4095,7 +4096,7 @@ index ce08d19bd..993b9eef9 100644
    return true;
  }
  
-@@ -974,7 +1414,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -974,7 +1415,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
                  : register_file_->values[poll_reg_addr];
  
    bool matched = false;
@@ -4120,7 +4121,7 @@ index ce08d19bd..993b9eef9 100644
      uint32_t value = value_ref;
      if (is_memory) {
        trace_writer_.WriteMemoryRead(CpuToGpu(poll_reg_addr & ~uint32_t(0x3)),
-@@ -1013,16 +1470,31 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1013,16 +1471,31 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
          matched = true;
          break;
      }
@@ -4152,7 +4153,7 @@ index ce08d19bd..993b9eef9 100644
          xe::threading::SyncMemory();
          ReturnFromWait();
  
-@@ -1035,6 +1507,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1035,6 +1508,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
        }
      }
    } while (!matched);
@@ -4170,7 +4171,7 @@ index ce08d19bd..993b9eef9 100644
  
    return true;
  }
-@@ -1271,7 +1754,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
+@@ -1271,7 +1755,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
      // Older versions of D3D also checks for ZFail (4D5307D5).
      bool is_end_via_z_fail = pSampleCounts->ZFail_A == kQueryFinished &&
                               pSampleCounts->ZFail_B == kQueryFinished;
@@ -4198,7 +4199,7 @@ index ce08d19bd..993b9eef9 100644
      if (is_end_via_z_pass || is_end_via_z_fail) {
        pSampleCounts->ZPass_A = fake_sample_count;
        pSampleCounts->Total_A = fake_sample_count;
-@@ -1455,10 +1958,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
+@@ -1455,10 +1959,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
        reader->AdvanceRead((count - 1) * sizeof(uint32_t));
        return true;
    }
@@ -4213,7 +4214,7 @@ index ce08d19bd..993b9eef9 100644
    return true;
  }
  
-@@ -1467,10 +1974,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
+@@ -1467,10 +1975,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
                                                          uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;
@@ -4228,7 +4229,7 @@ index ce08d19bd..993b9eef9 100644
    return true;
  }
  
-@@ -1506,11 +2017,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
+@@ -1506,11 +2018,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
        return true;
    }
    trace_writer_.WriteMemoryRead(CpuToGpu(address), size_dwords * 4);
@@ -4249,7 +4250,7 @@ index ce08d19bd..993b9eef9 100644
    return true;
  }
  
-@@ -1518,10 +2038,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
+@@ -1518,10 +2039,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
      RingBuffer* reader, uint32_t packet, uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;
@@ -4265,7 +4266,7 @@ index ce08d19bd..993b9eef9 100644
  }
  
 diff --git a/src/xenia/gpu/command_processor.h b/src/xenia/gpu/command_processor.h
-index ffc8eeffa..5bdfb0815 100644
+index ffc8eeffa..272de1400 100644
 --- a/src/xenia/gpu/command_processor.h
 +++ b/src/xenia/gpu/command_processor.h
 @@ -10,6 +10,7 @@
@@ -4276,7 +4277,7 @@ index ffc8eeffa..5bdfb0815 100644
  #include <atomic>
  #include <cstring>
  #include <functional>
-@@ -35,9 +36,112 @@ class ByteStream;
+@@ -35,9 +36,114 @@ class ByteStream;
  
  namespace gpu {
  
@@ -4350,6 +4351,8 @@ index ffc8eeffa..5bdfb0815 100644
 +                                    uint32_t&, std::vector<uint8_t>*);
 +// Set to look at every texture again (an outfit colour changed).
 +extern std::atomic<bool> lp2_texture_recheck;
++// Set to load every HD replacement again (the button prompts changed).
++extern std::atomic<bool> lp2_texture_hd_refresh;
 +void FrCheckTextures(const RegisterFile& regs, Memory& memory,
 +                      const Shader* pixel_shader);
 +// WET: film grain strength (1 = the game's own). The final composite pixel
@@ -4389,7 +4392,7 @@ index ffc8eeffa..5bdfb0815 100644
  struct SwapState {
    // Lock must be held when changing data in this structure.
    std::mutex mutex;
-@@ -71,6 +175,10 @@ class CommandProcessor {
+@@ -71,6 +177,10 @@ class CommandProcessor {
      kNone,
      kFxaa,
      kFxaaExtreme,
@@ -4400,7 +4403,7 @@ index ffc8eeffa..5bdfb0815 100644
    };
  
    CommandProcessor(GraphicsSystem* graphics_system,
-@@ -78,6 +186,10 @@ class CommandProcessor {
+@@ -78,6 +188,10 @@ class CommandProcessor {
    virtual ~CommandProcessor();
  
    uint32_t counter() const { return counter_; }
@@ -4411,7 +4414,7 @@ index ffc8eeffa..5bdfb0815 100644
    void increment_counter() { counter_++; }
  
    Shader* active_vertex_shader() const { return active_vertex_shader_; }
-@@ -152,6 +264,17 @@ class CommandProcessor {
+@@ -152,6 +266,17 @@ class CommandProcessor {
    virtual void ShutdownContext() = 0;
  
    virtual void WriteRegister(uint32_t index, uint32_t value);
@@ -4429,7 +4432,7 @@ index ffc8eeffa..5bdfb0815 100644
  
    const reg::DC_LUT_30_COLOR* gamma_ramp_256_entry_table() const {
      return gamma_ramp_256_entry_table_;
-@@ -200,6 +323,11 @@ class CommandProcessor {
+@@ -200,6 +325,11 @@ class CommandProcessor {
                                            uint32_t count);
    bool ExecutePacketType3_EVENT_WRITE_EXT(RingBuffer* reader, uint32_t packet,
                                            uint32_t count);
@@ -4441,7 +4444,7 @@ index ffc8eeffa..5bdfb0815 100644
    bool ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader, uint32_t packet,
                                            uint32_t count);
    bool ExecutePacketType3Draw(RingBuffer* reader, uint32_t packet,
-@@ -270,6 +398,9 @@ class CommandProcessor {
+@@ -270,6 +400,9 @@ class CommandProcessor {
    std::vector<uint32_t> me_bin_;
  
    uint32_t counter_ = 0;
@@ -6724,7 +6727,7 @@ index 901d45925..7586e9560 100644
      return true;
    }
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
-index b96c200b9..cb0a763d4 100644
+index b96c200b9..d57740007 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 @@ -10,6 +10,7 @@
@@ -6871,7 +6874,7 @@ index b96c200b9..cb0a763d4 100644
    texture->MarkAsUsed();
    // The swap texture is likely to be used only for the presentation compute
    // shader, and not during emulation, where it'd be NON_PIXEL_SHADER_RESOURCE |
-@@ -1570,6 +1676,29 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1570,6 +1676,32 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
      desc.Width *= draw_resolution_scale_x();
      desc.Height *= draw_resolution_scale_y();
    }
@@ -6881,7 +6884,10 @@ index b96c200b9..cb0a763d4 100644
 +      key.dimension == xenos::DataDimension::k2DOrStacked &&
 +      key.GetDepthOrArraySize() == 1 &&
 +      (key.format == xenos::TextureFormat::k_DXT1 ||
-+       key.format == xenos::TextureFormat::k_DXT4_5)) {
++       key.format == xenos::TextureFormat::k_DXT4_5 ||
++       // Uncompressed icons: small ones only, not render targets.
++       (key.format == xenos::TextureFormat::k_8_8_8_8 &&
++        key.GetWidth() <= 128 && key.GetHeight() <= 64))) {
 +    const uint8_t* data =
 +        shared_memory().lp2_memory().TranslatePhysical<const uint8_t*>(
 +            key.base_page << 12);
@@ -6901,7 +6907,7 @@ index b96c200b9..cb0a763d4 100644
    desc.DepthOrArraySize = key.GetDepthOrArraySize();
    desc.MipLevels = key.mip_max_level + 1;
    desc.SampleDesc.Count = 1;
-@@ -1590,14 +1719,119 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1590,14 +1722,119 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
            IID_PPV_ARGS(&resource)))) {
      return nullptr;
    }
@@ -7023,7 +7029,7 @@ index b96c200b9..cb0a763d4 100644
    TextureKey texture_key = d3d12_texture.key();
  
    DeferredCommandList& command_list =
-@@ -1644,6 +1878,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1644,6 +1881,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
    uint32_t texture_resolution_scale_y =
        texture_resolution_scaled ? draw_resolution_scale_y() : 1;
  
@@ -7083,7 +7089,7 @@ index b96c200b9..cb0a763d4 100644
    // The loop counter can mean two things depending on whether the packed mip
    // tail is stored as mip 0, because in this case, it would be ambiguous since
    // both the base and the mips would be on "level 0", but stored in separate
-@@ -1721,6 +2008,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1721,6 +2011,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      level_host_slice_layout.Footprint.Width = xe::round_up(
          level_host_slice_layout.Footprint.Width * texture_resolution_scale_x,
          UINT(host_block_width));
@@ -7095,7 +7101,7 @@ index b96c200b9..cb0a763d4 100644
      level_host_slice_layout.Footprint.Height = xe::round_up(
          level_host_slice_layout.Footprint.Height * texture_resolution_scale_y,
          UINT(host_block_height));
-@@ -1849,6 +2141,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1849,6 +2144,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
                                      block_height * texture_resolution_scale_y;
      load_constants.size_blocks[2] = level_depth;
      load_constants.height_texels = level_height;
@@ -7111,7 +7117,7 @@ index b96c200b9..cb0a763d4 100644
  
      uint32_t group_count_x =
          (load_constants.size_blocks[0] +
-@@ -1946,8 +2247,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1946,8 +2250,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      } else {
        source_box_ptr = nullptr;
      }
@@ -7127,7 +7133,7 @@ index b96c200b9..cb0a763d4 100644
                                          &location_source, source_box_ptr);
        location_dest.SubresourceIndex += texture_level_count;
        location_source.PlacedFootprint.Offset += host_slice_size;
-@@ -1956,6 +2263,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1956,6 +2266,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
  
    command_processor_.ReleaseScratchGPUBuffer(copy_buffer, copy_buffer_state);
  
@@ -7140,7 +7146,7 @@ index b96c200b9..cb0a763d4 100644
    return true;
  }
  
-@@ -2031,6 +2344,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
+@@ -2031,6 +2347,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
    } else {
      desc.Format = GetDXGIUnormFormat(texture_key);
    }
@@ -7152,7 +7158,7 @@ index b96c200b9..cb0a763d4 100644
      unsupported_format_features_used_[uint32_t(format)] |=
          is_signed ? kUnsupportedSnormBit : kUnsupportedUnormBit;
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.h b/src/xenia/gpu/d3d12/d3d12_texture_cache.h
-index 0f9ffa650..1b90dc6a6 100644
+index 0f9ffa650..10f1a5312 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.h
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.h
 @@ -144,6 +144,16 @@ class D3D12TextureCache final : public TextureCache {
@@ -7192,17 +7198,6 @@ index 0f9ffa650..1b90dc6a6 100644
    bool LoadTextureDataFromResidentMemoryImpl(Texture& texture, bool load_base,
                                               bool load_mips) override;
  
-@@ -251,6 +267,10 @@ class D3D12TextureCache final : public TextureCache {
- 
-     ID3D12Resource* resource() const { return resource_.Get(); }
- 
-+    // LP2: the host texture holds an HD replacement this many times the
-+    // size (RGBA8), 0 if not.
-+    uint32_t lp2_hd_scale = 0;
-+
-     D3D12_RESOURCE_STATES SetResourceState(D3D12_RESOURCE_STATES new_state) {
-       D3D12_RESOURCE_STATES old_state = resource_state_;
-       resource_state_ = new_state;
 diff --git a/src/xenia/gpu/d3d12/deferred_command_list.cc b/src/xenia/gpu/d3d12/deferred_command_list.cc
 index adaefcd4c..6b5f03490 100644
 --- a/src/xenia/gpu/d3d12/deferred_command_list.cc
@@ -24849,7 +24844,7 @@ index e0fd8440d..15115f823 100644
                                    builder_->makeUintConstant(6)));
          {
 diff --git a/src/xenia/gpu/texture_cache.cc b/src/xenia/gpu/texture_cache.cc
-index 46820e2bb..f3a2db3d6 100644
+index 46820e2bb..bd6e796f9 100644
 --- a/src/xenia/gpu/texture_cache.cc
 +++ b/src/xenia/gpu/texture_cache.cc
 @@ -11,7 +11,14 @@
@@ -24867,12 +24862,13 @@ index 46820e2bb..f3a2db3d6 100644
  
  #include "xenia/base/assert.h"
  #include "xenia/base/clock.h"
-@@ -73,6 +80,15 @@ DEFINE_uint32(
+@@ -73,6 +80,16 @@ DEFINE_uint32(
  namespace xe {
  namespace gpu {
  
 +#if XE_WET_RUNTIME
 +extern void (*lp2_log_hook)(const char* text);
++extern std::atomic<bool> lp2_texture_hd_refresh;
 +#endif
 +
 +#if XE_WET_RUNTIME
@@ -24883,7 +24879,7 @@ index 46820e2bb..f3a2db3d6 100644
  const TextureCache::LoadShaderInfo
      TextureCache::load_shader_info_[kLoadShaderCount] = {
          {1, 4},   // k8bpb
-@@ -236,8 +252,33 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
+@@ -236,8 +253,33 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
    }
    start_unscaled &= 0x1FFFFFFF;
    length_unscaled = std::min(length_unscaled, 0x20000000 - start_unscaled);
@@ -24917,7 +24913,7 @@ index 46820e2bb..f3a2db3d6 100644
      uint32_t page_first = start_unscaled >> 12;
      uint32_t page_last = (start_unscaled + length_unscaled - 1) >> 12;
      uint32_t block_first = page_first >> 5;
-@@ -261,6 +302,28 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
+@@ -261,6 +303,28 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
    shared_memory().RangeWrittenByGpu(start_unscaled, length_unscaled);
  }
  
@@ -24946,7 +24942,40 @@ index 46820e2bb..f3a2db3d6 100644
  uint32_t TextureCache::GuestToHostSwizzle(uint32_t guest_swizzle,
                                            uint32_t host_format_swizzle) {
    uint32_t host_swizzle = 0;
-@@ -558,6 +621,55 @@ TextureCache::Texture* TextureCache::FindOrCreateTexture(TextureKey key) {
+@@ -283,6 +347,15 @@ uint32_t TextureCache::GuestToHostSwizzle(uint32_t guest_swizzle,
+ void TextureCache::RequestTextures(uint32_t used_texture_mask) {
+   const auto& regs = register_file();
+ 
++  if (lp2_texture_hd_refresh.exchange(false)) {
++    auto global_lock = global_critical_region_.Acquire();
++    for (auto& texture_pair : textures_) {
++      if (texture_pair.second->lp2_hd_scale) {
++        texture_pair.second->Lp2Outdate(global_lock);
++        texture_became_outdated_.store(true, std::memory_order_release);
++      }
++    }
++  }
+   if (texture_became_outdated_.exchange(false, std::memory_order_acquire)) {
+     // A texture has become outdated - make sure whether textures are outdated
+     // is rechecked in this draw and in subsequent ones to reload the new data
+@@ -527,6 +600,16 @@ void TextureCache::Texture::WatchCallback(
+   }
+ }
+ 
++void TextureCache::Texture::Lp2Outdate(
++    [[maybe_unused]] const std::unique_lock<std::recursive_mutex>&
++        global_lock) {
++  if (base_watch_handle_ != nullptr) {
++    texture_cache().shared_memory().UnwatchMemoryRange(base_watch_handle_);
++    base_watch_handle_ = nullptr;
++  }
++  base_outdated_ = true;
++}
++
+ void TextureCache::WatchCallback(
+     const std::unique_lock<std::recursive_mutex>& global_lock, void* context,
+     void* data, uint64_t argument, bool invalidated_by_gpu) {
+@@ -558,6 +641,55 @@ TextureCache::Texture* TextureCache::FindOrCreateTexture(TextureKey key) {
               scaled_resolve_guest_layout.mips_total_extent_bytes))) {
        key.scaled_resolve = 1;
      }
@@ -25002,7 +25031,7 @@ index 46820e2bb..f3a2db3d6 100644
    }
  
    uint32_t host_width = key.GetWidth();
-@@ -675,6 +787,65 @@ bool TextureCache::LoadTextureData(Texture& texture) {
+@@ -675,6 +807,65 @@ bool TextureCache::LoadTextureData(Texture& texture) {
  
    texture.LogAction("Loaded");
  
@@ -25068,7 +25097,7 @@ index 46820e2bb..f3a2db3d6 100644
    return true;
  }
  
-@@ -867,6 +1038,59 @@ void TextureCache::ScaledResolveGlobalWatchCallback(
+@@ -867,6 +1058,59 @@ void TextureCache::ScaledResolveGlobalWatchCallback(
      // Resolves themselves do exactly the opposite of what this should do.
      return;
    }
@@ -25129,7 +25158,7 @@ index 46820e2bb..f3a2db3d6 100644
    // invalidated by their shared memory watches.
    uint32_t resolve_page_first = address_first >> 12;
 diff --git a/src/xenia/gpu/texture_cache.h b/src/xenia/gpu/texture_cache.h
-index c892eee32..1a7c85859 100644
+index c892eee32..b4493472a 100644
 --- a/src/xenia/gpu/texture_cache.h
 +++ b/src/xenia/gpu/texture_cache.h
 @@ -16,6 +16,7 @@
@@ -25187,7 +25216,19 @@ index c892eee32..1a7c85859 100644
    struct TextureKey {
      // Dimensions minus 1 are stored similarly to how they're stored in fetch
      // constants so fewer bits can be used, while the maximum size (8192 for 2D)
-@@ -241,6 +268,13 @@ class TextureCache {
+@@ -233,6 +260,11 @@ class TextureCache {
+     void WatchCallback(
+         const std::unique_lock<std::recursive_mutex>& global_lock, bool is_mip);
+ 
++    // LP2: the host texture is an HD replacement, this many times larger.
++    uint32_t lp2_hd_scale = 0;
++    // Load the base level again though its memory hasn't changed.
++    void Lp2Outdate(const std::unique_lock<std::recursive_mutex>& global_lock);
++
+     // For LRU caching - updates the last usage frame and moves the texture to
+     // the end of the usage queue. Must be called any time the texture is
+     // referenced by any GPU work in the implementation to make sure it's not
+@@ -241,6 +273,13 @@ class TextureCache {
  
      void LogAction(const char* action) const;
  
@@ -25201,7 +25242,7 @@ index c892eee32..1a7c85859 100644
     protected:
      explicit Texture(TextureCache& texture_cache, const TextureKey& key);
  
-@@ -551,6 +585,17 @@ class TextureCache {
+@@ -551,6 +590,17 @@ class TextureCache {
    // implementation to update the internal dependencies of the binding.
    virtual void UpdateTextureBindingsImpl(uint32_t fetch_constant_mask) {}
  
@@ -25219,7 +25260,7 @@ index c892eee32..1a7c85859 100644
   private:
    void UpdateTexturesTotalHostMemoryUsage(uint64_t add, uint64_t subtract);
  
-@@ -594,6 +639,26 @@ class TextureCache {
+@@ -594,6 +644,26 @@ class TextureCache {
    uint64_t current_submission_index_ = 0;
    uint64_t current_submission_time_ = 0;
  

@@ -40,12 +40,13 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace
 {
     enum class Art { Xbox, PlayStation, Keyboard };
 
-    // Decided as each texture loads (so in practice at startup).
+    // Decided as each texture loads; Lost Planet 2 loads them again when it changes (OnFrame).
     Art WantedArt()
     {
         switch (lp2::options::ButtonPrompts())
@@ -282,6 +283,23 @@ namespace lp2::prompts
         bool LinearBlocks(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                           const uint8_t* data, std::vector<uint8_t>& lin, uint64_t& hash)
         {
+            if (data && tiled && format == 6 && w <= 128 && h <= 64)   // k_8_8_8_8: bytes B G R A
+            {
+                uint32_t pitchTexels = (w + 31) & ~31u;
+                lin.resize(size_t(w) * h * 4);
+                for (uint32_t y = 0; y < h; y++)
+                    for (uint32_t x = 0; x < w; x++)
+                    {
+                        const uint8_t* s = data + Tiled2D(x, y, pitchTexels, 2);
+                        uint8_t* d = &lin[(size_t(y) * w + x) * 4];
+                        for (uint32_t i = 0; i < 4; i++)
+                            d[i] = s[endian == 2 ? 3 - i : endian == 1 ? i ^ 1 : i];
+                    }
+                hash = 0xcbf29ce484222325ull;
+                for (uint8_t b : lin)
+                    hash = (hash ^ b) * 0x100000001b3ull;
+                return true;
+            }
             if (!data || !tiled || w > 1024 || h > 1024 || w % 4 || h % 4 || (format != 18 && format != 20))
                 return false;
             unsigned bpbLog2 = format == 18 ? 3 : 4;
@@ -333,6 +351,33 @@ namespace lp2::prompts
             return img;
         }
 
+        void Resize(HdImage& img, int w, int h)   // bilinear, alpha-weighted
+        {
+            std::vector<uint8_t> out(size_t(w) * h * 4);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float fx = (x + 0.5f) * img.w / w - 0.5f, fy = (y + 0.5f) * img.h / h - 0.5f;
+                    int x0 = int(std::floor(fx)), y0 = int(std::floor(fy));
+                    float tx = fx - x0, ty = fy - y0, acc[4] = {};
+                    for (int j = 0; j < 2; j++)
+                        for (int i = 0; i < 2; i++)
+                        {
+                            int sx = std::clamp(x0 + i, 0, img.w - 1), sy = std::clamp(y0 + j, 0, img.h - 1);
+                            const uint8_t* p = &img.rgba[(size_t(sy) * img.w + sx) * 4];
+                            float a = p[3] * (i ? tx : 1 - tx) * (j ? ty : 1 - ty);
+                            acc[0] += p[0] * a; acc[1] += p[1] * a; acc[2] += p[2] * a; acc[3] += a;
+                        }
+                    uint8_t* d = &out[(size_t(y) * w + x) * 4];
+                    for (int c = 0; c < 3; c++)
+                        d[c] = acc[3] > 0 ? uint8_t(std::min(255.f, acc[c] / acc[3] + 0.5f)) : 0;
+                    d[3] = uint8_t(std::min(255.f, acc[3] + 0.5f));
+                }
+            img.w = w;
+            img.h = h;
+            img.rgba = std::move(out);
+        }
+
         // `pic` drawn into (x, y, w, h) of `dst`, keeping its shape, centred
         // (4x4 samples a pixel, alpha-weighted).
         void DrawFitted(HdImage& dst, const HdImage& pic, int x, int y, int w, int h, bool overlay)
@@ -368,12 +413,54 @@ namespace lp2::prompts
                 }
         }
 
+#if GAME_LP2
+        bool IconSize(uint32_t w, uint32_t h)   // Icon_360 and sq_btn_360
+        {
+            return (w == 64 && (h == 64 || h == 32)) || (w == 128 && h == 64) || (w == 32 && (h == 32 || h == 64));
+        }
+
+        // A texture one of the sets replaces (they have the same names): it gets its
+        // large host texture whichever set is in use, so another can be chosen later.
+        bool InASet(uint64_t hash)
+        {
+            static const std::unordered_set<uint64_t> s_hashes = [] {
+                std::unordered_set<uint64_t> all;
+                std::error_code ec;
+                for (auto& e : std::filesystem::directory_iterator(
+                         std::filesystem::path(lp2::os::ExeDir()) / "hd_textures" / "playstation", ec))
+                {
+                    std::string stem = e.path().stem().string();
+                    if (stem.size() >= 16)
+                        all.insert(std::strtoull(stem.substr(stem.size() - 16).c_str(), nullptr, 16));
+                }
+                return all;
+            }();
+            return s_hashes.count(hash) != 0;
+        }
+
+        // The game's DXT5 interface textures ("_HQ") hold brightness in alpha, how
+        // opaque a texel is in green, and the tint (Cr, Cb around 123) in red and
+        // blue; its shader puts the colour together.
+        void ToHq(uint8_t* d)
+        {
+            float r = d[0], g = d[1], b = d[2], luma = 0.299f * r + 0.587f * g + 0.114f * b;
+            uint8_t opaque = d[3];
+            auto byte = [](float v) { return uint8_t(std::clamp(v + 0.5f, 0.f, 255.f)); };
+            d[0] = byte(123 + (r - luma) / 1.402f);
+            d[1] = opaque;
+            d[2] = byte(123 + (b - luma) / 1.772f);
+            d[3] = byte(luma);
+        }
+#endif
+
         // What a pad button (A ... BACK) is bound to: mouse_<n> (with mouse aim
         // on), key_<NAME>, or pad_<PAD> when nothing is.
         std::string KeyboardPicture(const std::string& pad)
         {
             if (!pad.empty() && pad[0] == '@')   // a fixed picture (the D-pad's disc)
                 return pad.substr(1);
+            if (pad == "LOOK")   // the right stick: the mouse turns the camera
+                return lp2::options::MouseAim() ? "mouse_move" : "pad_LOOK";
             std::string mousePad = pad.compare(0, 5, "DPAD_") == 0 ? pad.substr(5) : pad;
             if (lp2::options::MouseAim())
                 for (int b = 0; b < 5; b++)
@@ -402,19 +489,27 @@ namespace lp2::prompts
             std::ifstream layout(dir / "layout.txt");
             std::unordered_map<std::string, HdImage> pics;
             HdImage* cur = nullptr;
-            int margin = 0;
+            int margin = 0, outW = 0, outH = 0;
             std::string line;
+            // "icon HASH w h 0 outW outH": drawn at w x h, the shape it has on screen,
+            // then squeezed into the texture's own shape.
+            auto finish = [&] {
+                if (cur && outW && (outW != cur->w || outH != cur->h))
+                    Resize(*cur, outW, outH);
+                outW = outH = 0;
+            };
             while (std::getline(layout, line))
             {
                 char kind[16] = {}, name[64] = {};
-                int x = 0, y = 0, w = 0, h = 0;
+                int x = 0, y = 0, w = 0, h = 0, wide = 100;
                 if (std::sscanf(line.c_str(), "%15s", kind) != 1 || kind[0] == '#')
                     continue;
                 if (!std::strcmp(kind, "icon") || !std::strcmp(kind, "overlay"))
                 {
+                    finish();
                     margin = 0;
-                    if (std::sscanf(line.c_str(), "%15s %63s %d %d %d", kind, name, &w, &h, &margin) < 4 || w <= 0 ||
-                        h <= 0 || w > 4096 || h > 4096)
+                    if (std::sscanf(line.c_str(), "%15s %63s %d %d %d %d %d", kind, name, &w, &h, &margin, &outW, &outH) < 4 ||
+                        w <= 0 || h <= 0 || w > 4096 || h > 4096 || outW < 0 || outH < 0 || outW > 4096 || outH > 4096)
                     {
                         cur = nullptr;
                         continue;
@@ -425,10 +520,20 @@ namespace lp2::prompts
                     cur->overlay = kind[0] == 'o';
                     cur->rgba.assign(size_t(w) * h * 4, 0);
                 }
-                else if (!std::strcmp(kind, "rect") && cur &&
-                         std::sscanf(line.c_str(), "%15s %63s %d %d %d %d", kind, name, &x, &y, &w, &h) == 6)
+                else if (!std::strcmp(kind, "clear") && cur && cur->overlay &&
+                         std::sscanf(line.c_str(), "%15s %d %d %d %d", kind, &x, &y, &w, &h) == 5)
                 {
-                    if (cur->overlay && name[0] != '@')   // clear the game's glyph there
+                    for (int ty = std::max(0, y); ty < std::min(cur->h, y + h); ty++)
+                        for (int tx = std::max(0, x); tx < std::min(cur->w, x + w); tx++)
+                            cur->rgba[(size_t(ty) * cur->w + tx) * 4 + 3] = 1;
+                }
+                else if (!std::strcmp(kind, "rect") && cur &&
+                         std::sscanf(line.c_str(), "%15s %63s %d %d %d %d %d", kind, name, &x, &y, &w, &h, &wide) >= 6)
+                {
+                    const bool over = name[0] == '=';   // drawn over what is there
+                    if (over)
+                        std::memmove(name, name + 1, std::strlen(name));
+                    if (cur->overlay && name[0] != '@' && !over)   // clear the game's glyph there
                         for (int ty = std::max(0, y - margin); ty < std::min(cur->h, y + h + margin); ty++)
                             for (int tx = std::max(0, x - margin); tx < std::min(cur->w, x + w + margin); tx++)
                                 cur->rgba[(size_t(ty) * cur->w + tx) * 4 + 3] = 1;
@@ -437,9 +542,17 @@ namespace lp2::prompts
                         pics[pic] = ReadPng(dir / (pic + ".png"));
                     if (pics[pic].w == 0)
                         pic = std::string("pad_") + name, pics[pic] = ReadPng(dir / (pic + ".png"));
-                    DrawFitted(*cur, pics[pic], x, y, w, h, cur->overlay);
+                    if (wide > 100 && wide <= 400)   // in a texture the game squeezes
+                    {
+                        HdImage stretched = pics[pic];
+                        Resize(stretched, stretched.w * wide / 100, stretched.h);
+                        DrawFitted(*cur, stretched, x, y, w, h, cur->overlay);
+                    }
+                    else
+                        DrawFitted(*cur, pics[pic], x, y, w, h, cur->overlay);
                 }
             }
+            finish();
         }
 
         // The set's images, read once (all PNGs in the folder).
@@ -485,7 +598,7 @@ namespace lp2::prompts
     bool ReplaceTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                         const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
     {
-#if GAME_JWSH
+#if GAME_JWSH || GAME_LP2
         static const bool s_off = std::getenv("LP2_NO_HD_TEXTURES") != nullptr;
         if (s_off)
             return false;
@@ -510,6 +623,15 @@ namespace lp2::prompts
             img = nullptr;
         if (!rgba)
         {
+#if GAME_LP2
+            // The icons' sizes always get a large host texture, whatever is in them
+            // now: the game reuses the memory, and an icon may be loaded there later.
+            if (!img && ((format == 6 && IconSize(w, h)) || InASet(hash)))
+            {
+                scale = 4;
+                return true;
+            }
+#endif
             if (!img)
                 return false;
             scale = uint32_t(img->w) / w;
@@ -518,6 +640,14 @@ namespace lp2::prompts
         if (img && uint32_t(img->w) == w * scale && !img->overlay)
         {
             rgba->assign(img->rgba.begin(), img->rgba.end());
+            if (format == 6)   // the fetch swizzle expects the guest's order, B G R A
+                for (size_t i = 0; i + 3 < rgba->size(); i += 4)
+                    std::swap((*rgba)[i], (*rgba)[i + 2]);
+#if GAME_LP2
+            if (format == 20)
+                for (size_t i = 0; i + 3 < rgba->size(); i += 4)
+                    ToHq(&(*rgba)[i]);
+#endif
             return true;
         }
         if (!(img && uint32_t(img->w) == w * scale))
@@ -526,10 +656,18 @@ namespace lp2::prompts
         // texture itself, enlarged (bilinear). With an overlay, drawn over that.
         using namespace lp2::prompt_art;
         std::vector<Rgba> px(size_t(w) * h);
-        if (format == 18)
+        if (format == 6)
+            for (size_t i = 0; i < px.size(); i++)   // any order: only copied
+                px[i] = { lin[i * 4], lin[i * 4 + 1], lin[i * 4 + 2], lin[i * 4 + 3] };
+        else if (format == 18)
             DecodeDxt1(lin.data(), int(w), int(h), px.data());
         else
             DecodeDxt5(lin.data(), int(w), int(h), px.data());
+#if GAME_LP2
+        const bool hq = format == 20;
+#else
+        const bool hq = false;
+#endif
         uint32_t W = w * scale, H = h * scale;
         rgba->resize(size_t(W) * H * 4);
         for (uint32_t y = 0; y < H; y++)
@@ -537,30 +675,45 @@ namespace lp2::prompts
             {
                 uint8_t* d = &(*rgba)[(size_t(y) * W + x) * 4];
                 const uint8_t* o = img ? &img->rgba[(size_t(y) * W + x) * 4] : nullptr;
-                if (o && o[3])
+                if (o && o[3] && (!hq || o[3] == 1 || o[3] >= 250))
                 {
                     bool cleared = o[3] == 1;
                     d[0] = cleared ? 0 : o[0]; d[1] = cleared ? 0 : o[1];
                     d[2] = cleared ? 0 : o[2]; d[3] = cleared ? 0 : o[3];
+#if GAME_LP2
+                    if (hq)
+                        ToHq(d);
+#endif
                     continue;
                 }
                 float fx = (x + 0.5f) / scale - 0.5f, fy = (y + 0.5f) / scale - 0.5f;
                 int x0 = int(std::floor(fx)), y0 = int(std::floor(fy));
                 float tx = fx - x0, ty = fy - y0;
-                float acc[4] = {}, wsum = 0;
+                float acc[4] = {}, acc4 = 0, wsum = 0;
                 for (int j = 0; j < 2; j++)
                     for (int i = 0; i < 2; i++)
                     {
                         int sx = std::clamp(x0 + i, 0, int(w) - 1), sy = std::clamp(y0 + j, 0, int(h) - 1);
                         float wt = (i ? tx : 1 - tx) * (j ? ty : 1 - ty);
                         const Rgba& p = px[size_t(sy) * w + sx];
-                        float a = p.a * wt;
+                        float a = hq ? wt : p.a * wt;   // (alpha is brightness there)
+                        if (hq)
+                            acc4 += p.a * wt;
                         acc[0] += p.r * a; acc[1] += p.g * a; acc[2] += p.b * a; acc[3] += a;
                         wsum += wt;
                     }
                 for (int c = 0; c < 3; c++)
                     d[c] = acc[3] > 0 ? uint8_t(std::min(255.f, acc[c] / acc[3] + 0.5f)) : 0;
-                d[3] = uint8_t(std::min(255.f, acc[3] / std::max(wsum, 1e-6f) + 0.5f));
+                d[3] = uint8_t(std::min(255.f, (hq ? acc4 : acc[3]) / std::max(wsum, 1e-6f) + 0.5f));
+#if GAME_LP2
+                if (hq && o && o[3])   // the picture's soft edge, over what is there
+                {
+                    uint8_t e[4] = { o[0], o[1], o[2], 255 };
+                    ToHq(e);
+                    for (int c = 0; c < 4; c++)
+                        d[c] = uint8_t((d[c] * (255 - o[3]) + e[c] * o[3] + 127) / 255);
+                }
+#endif
             }
         return true;
 #else
@@ -725,6 +878,29 @@ namespace lp2::prompts
                  art == Art::Keyboard ? "keyboard / mouse" : "PlayStation", s_worldRedrawn);
     }
 }
+
+#if GAME_LP2
+namespace lp2::renderer { void RecheckTextures(); }
+namespace lp2::prompts
+{
+    // Each frame (VdSwap): twice a second, whether the icons should change - the
+    // option, the controller plugged in or a key binding. They change at once.
+    void OnFrame()
+    {
+        static int frames = 0;
+        if (++frames % 30)
+            return;
+        static std::string was;
+        std::string set = HdSetName(), now = set == "keyboard" ? set + KeyboardSignature() : set;
+        if (was == now)
+            return;
+        lp2::Log("Prompts: %s button icons", set.c_str());
+        if (!was.empty())
+            lp2::renderer::RecheckTextures();
+        was = now;
+    }
+}
+#endif
 
 // The HUD's DDS loader: reads the texture from the stream (r3).
 #if GAME_WET

@@ -121,9 +121,6 @@ Open items seen so far:
   keep their framing. Not seen yet: a weapon's zoom, riding a VS.
 - Test runs reach play with "..., A,UP,A,WAIT:14,A,START,WAIT:3,A,START,WAIT:10": A then START
   skips a scene. The first 25 s after it are the scripted walk. `FOV:n` changes the field of view.
-- Leftovers from Stranglehold to clean up in phase 6:
-  `assets/hd_textures` (Stranglehold's button icons,
-  only used behind GAME_JWSH).
 
 Test runs: `LP2_DUMP_FRAMES=<folder> LP2_DUMP_INTERVAL=5000` dumps the guest output as .ppm.
 
@@ -146,3 +143,23 @@ options from top to bottom, then the buttons at the foot. ImGui only moves it in
 slider being dragged and the text entry screen. Call `Stop()` after any new control that isn't a `Row...` one,
 or the controller can't reach it. `LP2_MENU_TRACE=1` logs "F1 cursor: section / option" on every move; drive it
 with `LP2_AUTOPRESS` (`TAP:DOWN:0.3`, `HOLD:DOWN:1`, `MOVE:DOWN:0.15`).
+
+## Button prompts
+
+`tools/make_prompt_icons.py` draws the Xbox, PlayStation and keyboard / mouse sets into `assets/hd_textures` (our own
+drawings at 4x; the table at the top has each icon's texture hash and its size on screen, which differs from the
+texture's shape). `prompts.cpp` `ReplaceTexture` swaps them by hash as the GPU loads a texture. The keyboard set is put
+together from `layout.txt` and the keys bound at that moment.
+
+- Four families: Icon_360 (menus), PDA_btn_360 (lobby, HUD), sq_btn_360 (My Page), id719_360 (tutorial boards), plus
+  ID751 "Y + LT" beside the equipment, ID755 "hold Y" (one a language) and the buttons to mash.
+- The game's `_HQ` DXT5 textures are not plain colour: alpha = brightness, green = opacity, red / blue = Cr / Cb
+  around 123. `ToHq` converts; draw overlays as normal RGBA.
+- Textures with 0x40 in byte 4 of the .tex are packed, so they can't be hashed from the disc. Read them from the running game.
+- The option changes at once: `OnFrame` sees the option, the controller or a binding change and calls `RecheckTextures`,
+  which marks every replaced texture outdated (`Texture::Lp2Outdate` in the Xenia patch).
+- Left as the game has them: the guide button, the Xbox 360 controller picture in the options, and the split-screen
+  HUD's own copies (ID781 / ID783, packed).
+- `LP2_AUTOPRESS` `PROMPTS:n` changes the option in a test run.
+- `patches/xenia-lp2.patch` is made from the submodule: every edited file there must keep CRLF endings, or the patch
+  doesn't apply.
