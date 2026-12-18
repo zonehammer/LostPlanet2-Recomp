@@ -202,6 +202,40 @@ GUEST_IMPORT(XamContentGetDeviceState)
     Ret(ctx, Finish(ov, ERROR_SUCCESS));
 }
 
+// XamContentGetDeviceName(device_id, name*, capacity in characters)
+GUEST_IMPORT(XamContentGetDeviceName)
+{
+    static const std::u16string kName = u"Hard Drive";
+    if (Arg(ctx, 0) != kHddDeviceId)
+        return Ret(ctx, ERROR_DEVICE_NOT_CONNECTED);
+    if (Arg(ctx, 2) < kName.size() + 1)
+        return Ret(ctx, ERROR_INSUFFICIENT_BUFFER);
+    WriteWideCString(Arg(ctx, 1), kName);
+    Ret(ctx, ERROR_SUCCESS);
+}
+
+// XamContentGetCreator(user, XCONTENT_DATA*, is_creator*, u64 creator_xuid*, overlapped):
+// every save here was made by player 1; other content has no creator.
+GUEST_IMPORT(XamContentGetCreator)
+{
+    constexpr uint64_t kXuid = 0xB13EBABEBABEBABEull;   // as XamUserGetXUID (xam.cpp)
+    ContentData d = ReadContentData(Arg(ctx, 1));
+    uint32_t isCreatorPtr = Arg(ctx, 2), xuidPtr = Arg(ctx, 3);
+    std::error_code ec;
+    uint32_t result = ERROR_PATH_NOT_FOUND;
+    if (SafeFileName(d.fileName) && fs::is_directory(TypeDir(d.type) / d.fileName, ec))
+    {
+        bool save = d.type == 1;
+        if (isCreatorPtr)
+            St32(isCreatorPtr, save ? 1 : 0);
+        if (xuidPtr)
+            St64(xuidPtr, save ? kXuid : 0);
+        result = ERROR_SUCCESS;
+    }
+    Log("XamContentGetCreator(type %08X, \"%s\") -> %u", d.type, d.fileName.c_str(), result);
+    Ret(ctx, Finish(Arg(ctx, 4), result));
+}
+
 // XamContentGetLicenseMask(mask*, overlapped): the title's licences (bits)
 // for its downloadable content; none, as Xenia reports.
 GUEST_IMPORT(XamContentGetLicenseMask)

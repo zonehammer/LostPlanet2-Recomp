@@ -53,7 +53,7 @@ hidden, the console's startup notifications (xam.cpp).
 - 37 imports not implemented yet (logging stubs from tools/gen_import_stubs.py): Io* device
   calls, StfsCreateDevice / StfsControlDevice, NtDeviceIoControlFile, XexLoadImage /
   XexLoadImageHeaders / XexUnloadImage, several NetDll_XNet*, XamShowKeyboardUI,
-  XamContentGetCreator / GetDeviceName, vsprintf and a few more. Implement as the boot log asks.
+  vsprintf and a few more. Implement as the boot log asks.
 
 ## 4. Recompile (phase 3, done)
 
@@ -90,8 +90,11 @@ takes controller input (DualSense through SDL). 23 inline jump tables were added
 first run hit "Indirect call to 0x82515674" (a table right after its bctr).
 
 Open items seen so far:
-- "Failed to save game. Proceeding to the game without saving." Save content creation needs
-  work (XamContentGetCreator / XamContentGetDeviceName are stubs; check XamContentCreate).
+- Saves: fixed (XamContentGetCreator / XamContentGetDeviceName in kernel/content.cpp). New save,
+  autosave over it and reload after a restart were tested; mission progress was not.
+- White picture in play at resolution_scale 3 (4K), HUD only; 1 and 2 are right. Not antialiasing,
+  filter, aniso or LP2_READBACK_RESOLVE=1. Cause unknown. No cap has been added.
+- Short black frames ("GPU: black frame" in the log) at every resolution. Not looked at yet.
 - The game calls NtSuspendThread on running threads in a tight loop (130k times in 30 ms
   while loading the Guide); the runtime only counts suspends. It moves on, but check it.
 - 37 stubbed imports (section 3); NetDll_XNetGetBroadcastVersionStatus is polled constantly.
