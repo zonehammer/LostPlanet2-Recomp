@@ -29,9 +29,11 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
-### What's new in 0.1.0
+### What's new in 0.1.1
 
-The first release.
+- **Memory leak fixed:** once in a level, the game used about 1 MB more memory every frame until it
+  crashed after a few minutes, worst on handhelds such as the ROG Ally. Memory now stays flat.
+- The log now records the game's memory use every 10 seconds, to help with bug reports.
 
 ## Features
 
