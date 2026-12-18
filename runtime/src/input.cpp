@@ -1,5 +1,6 @@
 #include "game.h"
 #include "input.h"
+#include "textentry.h"
 #include "log.h"
 #include "gpu/renderer.h"
 #include "profiler.h"
@@ -47,6 +48,7 @@
 //   MOVE:UP:3           left stick UP / DOWN / LEFT / RIGHT for 3 s
 //   LOOK:LEFT:1         right stick likewise
 //   MENU                open or close the F1 menu
+//   KEYBOARD            open the text entry screen (XamShowKeyboardUI's) as a test
 //   EXIT                quit cleanly (logs "Autopress: script finished")
 // tools/soak_test.py uses this to play through the menus and the first level.
 //
@@ -74,7 +76,7 @@ namespace lp2
 
         struct AutoPress
         {
-            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Exit };
+            enum class Kind { Tap, Wait, Hold, Move, Look, Menu, Keyboard, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -144,6 +146,8 @@ namespace lp2
                         step.kind = Kind::Exit, step.seconds = 0, ok = true;
                     else if (part[0] == "MENU")
                         step.kind = Kind::Menu, ok = true;
+                    else if (part[0] == "KEYBOARD")
+                        step.kind = Kind::Keyboard, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
                         step.kind = Kind::Wait, step.seconds = std::atof(part[1].c_str()), ok = true;
                     else if (part[0] == "HOLD" && part.size() == 3)
@@ -205,6 +209,18 @@ namespace lp2
                         Log("Autopress: step %zu of %zu", i + 1, steps.size());
                         if (st.kind == Kind::Menu)
                             renderer::ToggleOverlay();
+                        if (st.kind == Kind::Keyboard)
+                        {
+                            textentry::Request r;
+                            r.id = 1;
+                            r.title = u"My page";
+                            r.description = u"Test of the text entry screen.";
+                            r.maxLength = 8;
+                            r.done = [](bool done, const std::u16string& text) {
+                                Log("Autopress: text entry %s: \"%s\"", done ? "done" : "cancelled", std::string(text.begin(), text.end()).c_str());
+                            };
+                            textentry::Open(std::move(r));
+                        }
                     }
                     bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2);
                     if (down)

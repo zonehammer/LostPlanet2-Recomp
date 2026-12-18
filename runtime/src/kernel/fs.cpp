@@ -8,6 +8,7 @@
 //   \Device\Harddisk0\Cache0        -> game/hdd/cache (read/write)
 #include "../game.h"
 #include "fs.h"
+#include <fstream>
 #include "../options.h"
 #include "../input.h"
 #include "../music.h"
@@ -1049,6 +1050,44 @@ GUEST_IMPORT(ObDeleteSymbolicLink)
     std::string link = Lower(NormalizeGuest(ReadAnsiString(Arg(ctx, 0))));
     std::lock_guard lock(s_vfsLock);
     s_symlinks.erase(link);
+    Ret(ctx, STATUS_SUCCESS);
+}
+
+// XexLoadImageHeaders(ANSI_STRING* path, void* buffer, size): the headers of a .xex,
+// with the security info's file offset (+0x10) turned into an address, as the loader
+// leaves it (the caller reads the media id through it).
+GUEST_IMPORT(XexLoadImageHeaders)
+{
+    std::string guest = ReadAnsiString(Arg(ctx, 0));
+    uint32_t buffer = Arg(ctx, 1), size = Arg(ctx, 2);
+    Resolved r = ResolveGuestPath(guest);
+    std::ifstream in;
+    if (r.ok)
+        in.open(r.host, std::ios::binary);
+    if (!in)
+    {
+        Log("XexLoadImageHeaders(\"%s\"): not found", guest.c_str());
+        return Ret(ctx, STATUS_OBJECT_NAME_NOT_FOUND);
+    }
+    auto be32 = [](const char* p) {
+        uint32_t v;
+        std::memcpy(&v, p, 4);
+        return __builtin_bswap32(v);
+    };
+    char head[0x18];
+    if (!in.read(head, sizeof(head)) || std::memcmp(head, "XEX2", 4))
+        return Ret(ctx, 0xC000007B /* STATUS_INVALID_IMAGE_FORMAT */);
+    uint32_t headers = be32(head + 8), security = be32(head + 0x10);
+    if (headers > size || security + 0x150 > headers)
+        return Ret(ctx, STATUS_BUFFER_TOO_SMALL);
+    std::vector<char> data(headers);
+    in.seekg(0);
+    if (!in.read(data.data(), headers))
+        return Ret(ctx, STATUS_END_OF_FILE);
+    if (buffer >= 0xA0000000u)
+        PrepareHostWrite(buffer, headers);
+    std::memcpy(HostPtr(buffer), data.data(), headers);
+    St32(buffer + 0x10, buffer + security);
     Ret(ctx, STATUS_SUCCESS);
 }
 

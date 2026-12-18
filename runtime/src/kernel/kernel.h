@@ -8,9 +8,11 @@
 #include <ppc_config.h>
 #include <ppc_context.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "log.h"
 #include "memory.h"
@@ -47,6 +49,24 @@ namespace lp2
     };
 }
 
+namespace lp2
+{
+    // NtSuspendThread on another thread: it stops at its next import (threads.cpp).
+    extern std::atomic<int> g_suspendRequests;
+    void ParkIfSuspended();
+    inline void SuspendPoint()
+    {
+        if (g_suspendRequests.load(std::memory_order_relaxed) > 0) [[unlikely]]
+            ParkIfSuspended();
+    }
+    // Imports that take a lock: a thread stops before these, not with the lock just taken.
+    constexpr bool TakesLock(std::string_view n)
+    {
+        return n.find("EnterCriticalSection") != n.npos || n.find("SpinLock") != n.npos ||
+               n.find("EnterCriticalRegion") != n.npos || n.find("RaiseIrql") != n.npos;
+    }
+}
+
 // Each import is a thin wrapper (C++ linkage, matching PPC_EXTERN_FUNC in the generated
 // code) around its body, so LP2_TRACE_XAM can log calls and results (lp2::ImportTrace).
 #define GUEST_IMPORT(name)                                                     \
@@ -54,7 +74,11 @@ namespace lp2
     PPC_FUNC(__imp__##name)                                                    \
     {                                                                          \
         lp2::ImportTrace trace_(#name, ctx);                                    \
+        if constexpr (lp2::TakesLock(#name))                                   \
+            lp2::SuspendPoint();                                               \
         lp2_import_##name(ctx, base);                                           \
+        if constexpr (!lp2::TakesLock(#name))                                  \
+            lp2::SuspendPoint();                                               \
     }                                                                          \
     static void lp2_import_##name(PPCContext& __restrict ctx, [[maybe_unused]] uint8_t* base)
 

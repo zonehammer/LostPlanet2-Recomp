@@ -50,10 +50,14 @@ hidden, the console's startup notifications (xam.cpp).
   KeCertMonitorData, KeDebugMonitorData, VdGpuClockInMHz, VdHSIOCalibrationLock,
   ExThreadObjectType, XboxKrnlVersion, XexExecutableModuleHandle, ExEventObjectType,
   KeTimeStampBundle, XboxHardwareInfo, ExLoadedCommandLine).
-- 37 imports not implemented yet (logging stubs from tools/gen_import_stubs.py): Io* device
-  calls, StfsCreateDevice / StfsControlDevice, NtDeviceIoControlFile, XexLoadImage /
-  XexLoadImageHeaders / XexUnloadImage, several NetDll_XNet*, XamShowKeyboardUI,
-  vsprintf and a few more. Implement as the boot log asks.
+- All 260 imports are implemented. The last 35 are in kernel/lp2_imports.cpp, game_imports.cpp,
+  content.cpp, xam.cpp and fs.cpp. The game calls five of them in normal play; the rest (disc
+  cache driver, invites, online keys) were written from Xenia's source and the callers' code and
+  have not been seen running.
+- XamShowKeyboardUI opens our own text entry screen (textentry.h, drawn in xenia_bridge.cpp).
+  `KEYBOARD` in LP2_AUTOPRESS opens it as a test. Which game screen uses it is not known yet.
+- NtSuspendThread works: a thread suspending itself sleeps until resumed, another thread is
+  stopped at its next import. A resume that comes just before the sleep is remembered.
 
 ## 4. Recompile (phase 3, done)
 
@@ -99,10 +103,9 @@ Open items seen so far:
   d3d12/pipeline_cache.cc). Any recomp on this Xenia patch has the same flaw with thin lines.
 - LP2_DUMP_RESOLVES=<folder> with LP2_DRAW_TRACE_AT=<s> saves what every resolve of the traced
   frames wrote, to compare two runs step by step (how the above was found).
-- Short black frames ("GPU: black frame" in the log) at every resolution. Not looked at yet.
-- The game calls NtSuspendThread on running threads in a tight loop (130k times in 30 ms
-  while loading the Guide); the runtime only counts suspends. It moves on, but check it.
-- 37 stubbed imports (section 3); NetDll_XNetGetBroadcastVersionStatus is polled constantly.
+- Short black frames ("GPU: black frame" in the log) are the game's own menu screen changes:
+  each follows a button press between the title and the lobby, none in play. Not a bug.
+- The mini-map box is empty at the start of Episode 1 by design (checked by the user).
 - Leftovers from Stranglehold to clean up in phase 6:
   the FOV slider (no LP2 FOV hook yet), `assets/hd_textures` (Stranglehold's button icons,
   only used behind GAME_JWSH).

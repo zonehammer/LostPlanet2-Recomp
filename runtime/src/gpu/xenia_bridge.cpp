@@ -18,6 +18,7 @@
 #include "keybinds.h"
 #include "gpu_info.h"
 #include "photo.h"
+#include "textentry.h"
 #include "music.h"
 #include <map>
 #include <ctime>
@@ -534,7 +535,12 @@ namespace
 
             DrawPopup(io, scale);
 
-            if (s_overlayOpen)
+            if (lp2::textentry::Active())
+            {
+                FeedPad(io, false);
+                DrawTextEntry(io, scale);
+            }
+            else if (s_overlayOpen)
             {
                 FeedPad(io);
                 DrawSettings(io, scale);
@@ -546,7 +552,7 @@ namespace
                 DrawPhoto(io, scale);
             }
 
-            if (!s_overlayOpen && !lp2::options::ShowFps() && !PopupPending() && s_quitHold < 0 &&
+            if (!lp2::textentry::Active() && !s_overlayOpen && !lp2::options::ShowFps() && !PopupPending() && s_quitHold < 0 &&
                 !lp2::photo::Active() && lp2::photo::Toast().empty())
                 Close();
         }
@@ -565,7 +571,11 @@ namespace
         static inline int s_sectionLit = -1;        // the ring's section under the cursor
         static inline bool s_inOptions = false;     // the cursor is in the options panel
 
-        static void FeedPad(ImGuiIO& io)
+        static inline uint16_t s_entryPressed = 0;   // buttons just pressed, for the text entry screen
+        static inline bool s_entryArmed = false;     // false until the button that opened it is let go
+
+        // menu = false: the text entry screen, which has its own buttons.
+        static void FeedPad(ImGuiIO& io, bool menu = true)
         {
             io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
             io.KeyRepeatDelay = 0.45f;   // a slow tap moves one row, not two
@@ -574,6 +584,13 @@ namespace
                 io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
             else
                 io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
+            if (menu)
+                s_entryArmed = false;
+            else if (!s_entryArmed)
+            {
+                s_entryArmed = p.buttons == 0;
+                p = {};
+            }
             struct Map { uint16_t bit; ImGuiKey key; };
             static const Map kMap[] = {
                 { 0x1000, ImGuiKey_GamepadFaceDown }, { 0x2000, ImGuiKey_GamepadFaceRight },
@@ -583,7 +600,7 @@ namespace
             };
             // Left / right change the lit option or enter the options; ImGui only gets
             // them elsewhere (an open list, a pop-up, the buttons at the foot).
-            const bool free = !ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+            const bool free = menu && !ImGui::IsAnyItemActive() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
             const bool onRow = free && s_rowFocusNext != 0, onRing = free && s_sectionLit >= 0;
             int side = (p.buttons & 0x0004) || p.lx < -16000 ? -1 : (p.buttons & 0x0008) || p.lx > 16000 ? 1 : 0;
             static int s_side = 0;
@@ -609,7 +626,8 @@ namespace
                 p.ly = std::min<int16_t>(p.ly, 0);
             }
             for (const Map& m : kMap)
-                io.AddKeyEvent(m.key, (p.buttons & m.bit) != 0);
+                if (menu || m.bit == 0x1000 || m.bit <= 0x0008)
+                    io.AddKeyEvent(m.key, (p.buttons & m.bit) != 0);
             auto stick = [&](ImGuiKey neg, ImGuiKey pos, int v) {
                 constexpr float kDead = 9000.0f;
                 float f = (std::abs(v) - kDead) / (32767.0f - kDead);
@@ -624,6 +642,9 @@ namespace
 
             uint16_t pressed = p.buttons & ~s_padPrev;
             s_padPrev = p.buttons;
+            s_entryPressed = menu ? 0 : pressed;
+            if (!menu)
+                return;
             if (pressed & 0x0100)   // LB
                 s_tabRequest = (s_tabCurrent + s_tabCount - 1) % s_tabCount;
             if (pressed & 0x0200)   // RB
@@ -1332,6 +1353,148 @@ namespace
                 dl->AddPolyline(p, 3, kTeal, 0, t);
             }
             dl->PopClipRect();
+        }
+
+        // The console's keyboard (XamShowKeyboardUI), in the F1 menu's style: typed on a
+        // real keyboard, or picked with a controller or the mouse.
+        static void DrawTextEntry(ImGuiIO& io, float scale)
+        {
+            static uint32_t s_serial = 0;
+            static std::u16string s_text;
+            static bool s_shift = false;
+            lp2::textentry::Request r;
+            if (!lp2::textentry::Current(r))
+                return;
+            if (s_serial != r.serial)
+            {
+                s_serial = r.serial;
+                s_entryArmed = false;
+                s_text = r.text.substr(0, r.maxLength);
+                s_shift = s_text.empty();
+                s_focusRow = 3;
+                s_entryPressed = 0;
+                io.InputQueueCharacters.resize(0);
+            }
+            auto narrow = [](const std::u16string& s) {
+                std::string o;
+                for (char16_t c : s)
+                {
+                    char b[5] = {};
+                    ImTextCharToUtf8(b, c);
+                    o += b;
+                }
+                return o;
+            };
+            auto add = [&](char16_t c) {
+                if (s_text.size() < r.maxLength)
+                    s_text += c;
+                if (s_shift && c != u' ')
+                    s_shift = false;
+            };
+            auto erase = [&] { if (!s_text.empty()) s_text.pop_back(); };
+            int finish = 0;   // 1 done, -1 cancelled
+            for (ImWchar c : io.InputQueueCharacters)
+            {
+                if (c == 8) erase();
+                else if (c == 13) finish = 1;
+                else if (c == 27) finish = -1;
+                else if (c >= 32 && c != 127) add(char16_t(c));
+            }
+            if (s_entryPressed & 0x4000) erase();          // X
+            if (s_entryPressed & 0x8000) add(u' ');        // Y
+            if (s_entryPressed & 0x0300) s_shift = !s_shift;   // LB / RB
+            if (s_entryPressed & 0x0010) finish = 1;       // Start
+            if (s_entryPressed & 0x2000) finish = -1;      // B
+
+            ImGuiStyle saved = ImGui::GetStyle();
+            ApplyStyle(scale);
+            ImGui::GetStyle().WindowBorderSize = 0;
+            const float em = ImGui::GetFontSize();
+            const ImVec2 size(em * 33, em * 21.5f);
+            ImGui::SetNextWindowPos(ImVec2((io.DisplaySize.x - size.x) * 0.5f, (io.DisplaySize.y - size.y) * 0.5f));
+            ImGui::SetNextWindowSize(size);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+            ImGui::Begin("##textentry", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+            ImGui::PopStyleVar();
+            Brackets();
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 wp = ImGui::GetWindowPos(), we(wp.x + size.x, wp.y + size.y);
+            dl->AddRectFilledMultiColor(ImVec2(wp.x, wp.y + em * 2.9f), we, IM_COL32(66, 70, 72, 255), IM_COL32(66, 70, 72, 255),
+                                        IM_COL32(30, 33, 34, 255), IM_COL32(30, 33, 34, 255));   // as the F1 menu's page
+            dl->AddRectFilled(wp, ImVec2(we.x, wp.y + em * 2.9f), IM_COL32(4, 6, 8, 255));
+            dl->AddLine(ImVec2(wp.x, wp.y + em * 2.9f), ImVec2(we.x, wp.y + em * 2.9f), kTeal, std::max(1.0f, em / 9));
+            std::string title = narrow(r.title);
+            Spaced(dl, TitleFont(), em * 1.5f, ImVec2(wp.x + em * 1.5f, wp.y + em * 0.7f), kWhite,
+                   title.empty() ? "ENTER TEXT" : Upper(title.c_str()).c_str(), em * 0.06f);
+            std::string description = narrow(r.description);
+            dl->AddText(ImGui::GetFont(), em * 0.95f, ImVec2(wp.x + em * 1.5f, wp.y + em * 3.5f), kGrey, description.c_str(), nullptr, em * 30);
+            // What has been typed, and how much fits.
+            ImVec2 a(wp.x + em * 1.5f, wp.y + em * 5.9f), b(we.x - em * 1.5f, wp.y + em * 8.0f);
+            dl->AddRectFilled(a, b, IM_COL32(30, 42, 46, 255));
+            dl->AddLine(ImVec2(a.x, b.y), b, kTeal, std::max(1.0f, em / 9));
+            std::string text = narrow(s_text);
+            dl->PushClipRect(a, b, true);
+            float tw = Measure(ImGui::GetFont(), em * 1.25f, text.c_str()).x, room = b.x - a.x - em * 5;
+            float tx = a.x + em * 0.6f - std::max(0.0f, tw - room);
+            dl->AddText(ImGui::GetFont(), em * 1.25f, ImVec2(tx, a.y + em * 0.35f), kWhite, text.c_str());
+            if (std::fmod(ImGui::GetTime(), 1.0) < 0.6)
+                dl->AddRectFilled(ImVec2(tx + tw + em * 0.1f, a.y + em * 0.4f), ImVec2(tx + tw + em * 0.2f, b.y - em * 0.4f), kTealLit);
+            dl->PopClipRect();
+            char count[32];
+            std::snprintf(count, sizeof(count), "%zu / %u", s_text.size(), r.maxLength);
+            dl->AddText(ImGui::GetFont(), em * 0.85f, ImVec2(b.x - Measure(ImGui::GetFont(), em * 0.85f, count).x - em * 0.5f, a.y + em * 0.6f), kGrey, count);
+
+            static const char* kRows[2][4] = { { "1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm,.'" },
+                                               { "!@#$%&*()?", "QWERTYUIOP", "ASDFGHJKL_", "ZXCVBNM:;/" } };
+            const float kw = (b.x - a.x - em * 0.35f * 9) / 10, kh = em * 1.75f;
+            for (int row = 0; row < 4; row++)
+                for (int col = 0; col < 10; col++)
+                {
+                    char key[2] = { kRows[s_shift][row][col], 0 };
+                    ImGui::SetCursorScreenPos(ImVec2(a.x + col * (kw + em * 0.35f), b.y + em * 0.8f + row * (kh + em * 0.35f)));
+                    ImGui::PushID(row * 10 + col);
+                    ImVec2 lo = ImGui::GetCursorScreenPos(), hi(lo.x + kw, lo.y + kh);
+                    bool hit = ImGui::InvisibleButton("key", ImVec2(kw, kh));
+                    if (s_focusRow > 0 && row == 1 && col == 0)
+                    {
+                        s_focusRow--;
+                        FocusItem();
+                    }
+                    bool hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && io.NavVisible);
+                    dl->AddRectFilled(lo, hi, hot ? Fade(kTeal, 0.55f) : IM_COL32(40, 46, 48, 255));
+                    dl->AddLine(ImVec2(lo.x, hi.y), hi, hot ? kTealLit : Fade(kTeal, 0.45f), std::max(1.0f, em / 14));
+                    ImVec2 ks = Measure(TitleFont(), em * 1.1f, key);
+                    dl->AddText(TitleFont(), em * 1.1f, ImVec2((lo.x + hi.x - ks.x) * 0.5f, (lo.y + hi.y - ks.y) * 0.5f), kWhite, key);
+                    if (hit)
+                        add(char16_t(key[0]));
+                    ImGui::PopID();
+                }
+            ImGui::SetCursorScreenPos(ImVec2(a.x, b.y + em * 9.45f));
+            if (CutButton("Shift")) s_shift = !s_shift;
+            ImGui::SameLine(0, em * 0.5f);
+            if (CutButton("Space")) add(u' ');
+            ImGui::SameLine(0, em * 0.5f);
+            if (CutButton("Delete")) erase();
+            ImGui::SameLine(0, em * 0.5f);
+            if (CutButton("Done")) finish = 1;
+            ImGui::SameLine(0, em * 0.5f);
+            if (CutButton("Cancel", true)) finish = -1;
+            bool pad = false, ps = lp2::options::ButtonPrompts() == 2;
+            for (auto& name : lp2::ConnectedControllers())
+                if (!name.empty())
+                {
+                    pad = true;
+                    if (lp2::options::ButtonPrompts() == 0 && (name.find("PS") != std::string::npos || name.find("Dual") != std::string::npos))
+                        ps = true;
+                }
+            const char* hint = !pad ? "Type, then Enter for done or Esc to cancel"
+                               : ps ? "Square Delete    Triangle Space    L1 Shift    Options Done    Circle Cancel"
+                                    : "X Delete    Y Space    LB Shift    Start Done    B Cancel";
+            dl->AddText(ImGui::GetFont(), em * 0.85f, ImVec2(a.x, we.y - em * 1.5f), kGrey, hint);
+            ImGui::End();
+            ImGui::GetStyle() = saved;
+            if (finish)
+                lp2::textentry::Finish(r.id, finish > 0, s_text);
         }
 
 #if GAME_FR
@@ -2280,7 +2443,7 @@ namespace
     {
         if (!s_imgui)
             return;
-        if (!s_overlay && (s_overlayOpen || lp2::options::ShowFps() || PopupPending() || s_quitHold >= 0 ||
+        if (!s_overlay && (lp2::textentry::Active() || s_overlayOpen || lp2::options::ShowFps() || PopupPending() || s_quitHold >= 0 ||
                            lp2::photo::Active() || !lp2::photo::Toast().empty()))
             s_overlay = new OverlayDialog(s_imgui.get());
     }
@@ -3251,7 +3414,7 @@ namespace lp2::renderer
     void ToggleOverlay()
     {
 #if XE_PLATFORM_WIN32
-        if (s_window && s_window->app && s_imgui)
+        if (s_window && s_window->app && s_imgui && !lp2::textentry::Active())
         {
             s_overlayOpen = !s_overlayOpen;
             s_window->app->CallInUIThread([] { UpdateOverlay(); });
@@ -3262,7 +3425,7 @@ namespace lp2::renderer
     bool OverlayOpen()
     {
 #if XE_PLATFORM_WIN32
-        return s_overlayOpen;
+        return s_overlayOpen || lp2::textentry::Active();
 #else
         return false;
 #endif
