@@ -1,6 +1,7 @@
 // Player options, kept in lostplanet2.ini next to the logs (key = value lines).
 // Changed in game with the F1 settings overlay (gpu/xenia_bridge.cpp) or hotkeys.
 #pragma once
+#include "game.h"
 #include <string>
 
 namespace lp2::options
@@ -67,6 +68,8 @@ namespace lp2::options
     void SetEffects30(bool v);
     // Fracture camera field of view in degrees: the game's Graphics.FOV setting (65 = its own).
     int CameraFov();
+    constexpr int kGameCameraFov = GAME_LP2 ? 73 : GAME_JWSH ? 90 : GAME_FR ? 52 : 65;
+    constexpr int kMinCameraFov = GAME_LP2 ? 60 : 50, kMaxCameraFov = GAME_JWSH ? 160 : 110;
     void SetCameraFov(int v);
     void SetVibration(bool v);
     bool GpuWait();

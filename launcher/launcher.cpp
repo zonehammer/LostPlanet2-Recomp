@@ -146,9 +146,8 @@ namespace
     constexpr int kCharacterRow = 0;
 #endif
     constexpr int kFilterRow = GAME_FR ? 0 : 24;   // the screen filter row in Picture
-    // Screen filters offered (ids in lostplanet2.ini / lp2_colour.h; 6 Night Vision
-    // and 7 Bloodbath left out for Lost Planet 2).
-    constexpr int kFilterIds[] = { 0, 1, 2, 3, 4, 5, 8, 9 };
+    // Screen filters offered (ids in lostplanet2.ini / lp2_colour.h).
+    constexpr int kFilterIds[] = { 0, 1, 2, 3, 5, 9 };
     inline int FilterIndex(int id)
     {
         for (int i = 0; i < int(std::size(kFilterIds)); i++)
@@ -1488,8 +1487,9 @@ namespace
         Check(kVibration, L"Vibration", 22, 264, ini.Get("vibration", 1) != 0, 100);
         Make(L"BUTTON", L"Key / mouse...", BS_PUSHBUTTON | WS_TABSTOP, 216, 260, 110, 26, kKeyboard);
         Label(L"Field of view", 22, 294);
-        constexpr int kMaxFov = GAME_JWSH ? 160 : 110;
-        Slider(kFov, kFovValue, 136, 292, 150, 50, kMaxFov, clampIni("field_of_view", GAME_JWSH ? 90 : 52, 50, kMaxFov), L"\u00B0");
+        // As options.h (kGameCameraFov, kMinCameraFov, kMaxCameraFov).
+        constexpr int kGameFov = GAME_JWSH ? 90 : GAME_LP2 ? 73 : 52, kMinFov = GAME_LP2 ? 60 : 50, kMaxFov = GAME_JWSH ? 160 : 110;
+        Slider(kFov, kFovValue, 136, 292, 150, kMinFov, kMaxFov, clampIni("field_of_view", kGameFov, kMinFov, kMaxFov), L"\u00B0");
         Label(L"Button prompts", 22, 324);
         Combo(kPrompts, 136, 322, 190, { L"Automatic (your device)", L"Xbox", L"PlayStation", L"Keyboard / mouse" },
               clampIni("button_prompts", 0, 0, 3));
@@ -1517,7 +1517,7 @@ namespace
 #if !GAME_FR
         // Screen filter: a look laid over the final picture (off by default), as NeverDead.
         Label(L"Filter", 22, 428, 72);
-        Combo(kScreenFilter, 96, 426, 236, { L"Off", L"Film Grit (film grain)", L"Cold Front (drained, red kept)", L"Comic Ink", L"Old Reel (old film)", L"Arcade (CRT)", L"Noir (black and white)", L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)));
+        Combo(kScreenFilter, 96, 426, 236, { L"Off", L"Film Grit (film grain)", L"Cold Front (drained, red kept)", L"Comic Ink", L"Arcade (CRT)", L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)));
         Label(L"Strength", 362, 428, 56);
         Slider(kFilterStrength, kFilterStrengthValue, 420, 426, 200, 0, 100, clampIni("screen_filter_strength", 100, 0, 100), L"%");
 #endif

@@ -36,8 +36,7 @@ namespace lp2::options
         std::atomic<bool> s_inCutscene{ false };
         std::atomic<int> s_videoMode{ 1 };
         int s_scale = 1, s_scaleRunning = 1;
-        constexpr int kMaxCameraFov = GAME_JWSH ? 160 : 110;
-        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_oneHitKills{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_cameraFov{ GAME_FR ? 52 : GAME_JWSH ? 90 : 65 }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
+        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_oneHitKills{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_cameraFov{ kGameCameraFov }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
         // lostplanet2.ini lives next to the exe, where the launcher edits it - not in
         // whatever folder the game was started from (two copies drifted apart:
         // launcher settings "not saving"). An older copy in the current folder
@@ -215,8 +214,8 @@ namespace lp2::options
 #endif
         std::fprintf(f, "god_mode = %d\n", s_godMode.load());
         std::fprintf(f, "infinite_ammo = %d\n", s_infiniteAmmo.load());
-#if GAME_FR || GAME_JWSH   // the launcher's key
-        std::fprintf(f, "# field_of_view: horizontal field of view in degrees, 50-%d (%d = the game's own)\n", kMaxCameraFov, GAME_JWSH ? 90 : 52);
+#if GAME_FR || GAME_JWSH || GAME_LP2   // the launcher's key
+        std::fprintf(f, "# field_of_view: horizontal field of view in degrees at 16:9, %d-%d (%d = the game's own)\n", kMinCameraFov, kMaxCameraFov, kGameCameraFov);
         std::fprintf(f, "field_of_view = %d\n", s_cameraFov.load());
 #else
         std::fprintf(f, "camera_fov = %d\n", s_cameraFov.load());
@@ -236,7 +235,7 @@ namespace lp2::options
         std::fprintf(f, "contrast = %d\n", s_contrast.load());
         std::fprintf(f, "gamma = %d\n", s_gamma.load());
         std::fprintf(f, "saturation = %d\n", s_saturation.load());
-        std::fprintf(f, "# screen_filter: 0 off, 1 Film Grit (grain), 2 Cold Front (drained, red kept), 3 Comic Ink, 4 Old Reel, 5 Arcade (CRT), 8 Noir, 9 Vivid; strength 0-100\n");
+        std::fprintf(f, "# screen_filter: 0 off, 1 Film Grit (grain), 2 Cold Front (drained, red kept), 3 Comic Ink, 5 Arcade (CRT), 9 Vivid; strength 0-100\n");
         std::fprintf(f, "screen_filter = %d\nscreen_filter_strength = %d\n", s_screenFilter.load(), s_screenFilterStrength.load());
 #if GAME_WET
         std::fprintf(f, "# film_grain: the game's film grain, 0 (off) to 100 (as designed)\n");
@@ -541,7 +540,7 @@ namespace lp2::options
                 else if (!std::strcmp(key, "contrast")) s_contrast = Clamp(value, 50, 150);
                 else if (!std::strcmp(key, "gamma")) s_gamma = Clamp(value, 50, 150);
                 else if (!std::strcmp(key, "saturation")) s_saturation = Clamp(value, 0, 200);
-                else if (!std::strcmp(key, "screen_filter")) s_screenFilter = (value == 6 || value == 7) ? 0 : Clamp(value, 0, 9);   // 6, 7: not offered
+                else if (!std::strcmp(key, "screen_filter")) s_screenFilter = (value == 4 || (value >= 6 && value <= 8)) ? 0 : Clamp(value, 0, 9);   // 4, 6-8: not offered
                 else if (!std::strcmp(key, "screen_filter_strength")) s_screenFilterStrength = Clamp(value, 0, 100);
                 else if (!std::strcmp(key, "fov")) s_fov = Clamp(value, 60, 130);
                 else if (!std::strcmp(key, "widescreen")) s_widescreen = value != 0;
@@ -555,10 +554,10 @@ namespace lp2::options
                 else if (!std::strcmp(key, "one_hit_kills")) s_oneHitKills = value != 0;
                 else if (!std::strcmp(key, "infinite_tequila")) s_infiniteTequila = value != 0;
                 else if (!std::strcmp(key, "fast_bombs")) s_fastBombs = value != 0;
-#if GAME_FR
-                else if (!std::strcmp(key, "field_of_view")) s_cameraFov = Clamp(value, 50, kMaxCameraFov);
+#if GAME_FR || GAME_JWSH || GAME_LP2
+                else if (!std::strcmp(key, "field_of_view")) s_cameraFov = Clamp(value, kMinCameraFov, kMaxCameraFov);
 #else
-                else if (!std::strcmp(key, "camera_fov")) s_cameraFov = Clamp(value, 50, kMaxCameraFov);
+                else if (!std::strcmp(key, "camera_fov")) s_cameraFov = Clamp(value, kMinCameraFov, kMaxCameraFov);
 #endif
                 else if (!std::strcmp(key, "effects_30fps")) s_effects30 = value != 0;
                 else if (!std::strcmp(key, "gpu_wait")) s_gpuWait = value != 0;
@@ -640,6 +639,7 @@ namespace lp2::options
     {
         s_screenFilter = Clamp(filter, 0, 9);
         s_screenFilterStrength = Clamp(strength, 0, 100);
+        Log("Options: screen filter %d at %d%%", s_screenFilter.load(), s_screenFilterStrength.load());
         Save();
     }
     bool VideoMode() { return GAME_JWSH || s_videoMode != 0; }   // Lost Planet 2: always (no option), as NeverDead
@@ -846,7 +846,7 @@ namespace lp2::options
     bool Effects30() { return s_effects30.load(std::memory_order_relaxed) != 0; }
     void SetEffects30(bool v) { s_effects30 = v; Save(); }
     int CameraFov() { return s_cameraFov.load(std::memory_order_relaxed); }
-    void SetCameraFov(int v) { s_cameraFov = Clamp(v, 50, kMaxCameraFov); Save(); }
+    void SetCameraFov(int v) { s_cameraFov = Clamp(v, kMinCameraFov, kMaxCameraFov); Log("Options: field of view %d", s_cameraFov.load()); Save(); }
     bool GpuWait() { return s_gpuWait.load(std::memory_order_relaxed) != 0; }
     void SetGpuWait(bool v) { s_gpuWait = v; Save(); }
     bool Rov() { return s_rov.load(std::memory_order_relaxed) != 0; }

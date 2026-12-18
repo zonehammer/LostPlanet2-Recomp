@@ -1703,17 +1703,19 @@ namespace
                     lp2::options::SetFov(pick);
             }
 #endif
-#if GAME_DS || GAME_FR || GAME_JWSH
+#if GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2
             {
                 int fov = lp2::options::CameraFov(), pick = fov;
-#if GAME_JWSH
+#if GAME_LP2
+                Row("Field of view", "Horizontal, in degrees at 16:9. 73 is the game's own; aiming still zooms in, and cutscenes keep their framing.");
+#elif GAME_JWSH
                 Row("Field of view", "Horizontal, in degrees. 90 is the game's own; aiming still zooms in from it.");
 #elif GAME_FR
                 Row("Field of view", "Horizontal, in degrees at 16:9 (wider screens see more at the sides). 52 is the game's own.");
 #else
                 Row("Field of view", "The game's camera field of view. 65 is the game's own.");
 #endif
-                Slider("##camfov", &pick, 50, GAME_JWSH ? 160 : 110, "%d\xC2\xB0");
+                Slider("##camfov", &pick, lp2::options::kMinCameraFov, lp2::options::kMaxCameraFov, "%d\xC2\xB0");
                 if (pick != fov)
                     lp2::options::SetCameraFov(pick);
             }
@@ -1796,17 +1798,16 @@ namespace
                 }
                 int sf = lp2::options::ScreenFilter(), sfs = lp2::options::ScreenFilterStrength();
                 int nsf = sf, nsfs = sfs;
-                // Ids as in lp2_colour.h; 6 Night Vision and 7 Bloodbath left out.
-                static const int kFilterIds[] = { 0, 1, 2, 3, 4, 5, 8, 9 };
+                // Ids as in lp2_colour.h.
+                static const int kFilterIds[] = { 0, 1, 2, 3, 5, 9 };
                 static const char* kFilters[] = { "Off", "Film Grit (film grain)", "Cold Front (drained, red kept)",
-                                                  "Comic Ink", "Old Reel (old film)", "Arcade (CRT)",
-                                                  "Noir (black and white)", "Vivid (rich colour)" };
+                                                  "Comic Ink", "Arcade (CRT)", "Vivid (rich colour)" };
                 int pickIndex = 0;
-                for (int i = 0; i < 8; i++)
+                for (int i = 0; i < 6; i++)
                     if (kFilterIds[i] == sf)
                         pickIndex = i;
-                if (RowCombo("Screen filter", &pickIndex, kFilters, 8, "A look laid over the final picture. The menus here are not affected."))
-                    nsf = kFilterIds[std::clamp(pickIndex, 0, 7)];
+                if (RowCombo("Screen filter", &pickIndex, kFilters, 6, "A look laid over the final picture. The menus here are not affected."))
+                    nsf = kFilterIds[std::clamp(pickIndex, 0, 5)];
                 if (nsf != 0)
                 {
                     Row("Filter strength");
@@ -3429,6 +3430,7 @@ namespace lp2::renderer
         if (s_window && s_window->app && s_imgui && !lp2::textentry::Active())
         {
             s_overlayOpen = !s_overlayOpen;
+            lp2::renderer_host::Log(s_overlayOpen ? "F1 menu opened" : "F1 menu closed");
             s_window->app->CallInUIThread([] { UpdateOverlay(); });
         }
 #endif

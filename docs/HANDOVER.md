@@ -115,8 +115,14 @@ Open items seen so far:
   frame is presented twice. "screen refreshes [8:299]" in the log = 299 frames shown for 8 each,
   measured by DXGI. Tested in a window on a 240 Hz screen; not in fullscreen or with G-Sync.
 - `FPS:n` in LP2_AUTOPRESS changes the frame rate in a test run.
+- Field of view (lp2_fov.cpp): the game has no option for it. Cameras keep a vertical angle (play:
+  45 degrees, 73 wide at 16:9) and hand out the projection through one virtual function; the
+  slider widens the matrix it returns, for play cameras only. Cutscene cameras (vtable 820FB140)
+  keep their framing. Not seen yet: a weapon's zoom, riding a VS.
+- Test runs reach play with "..., A,UP,A,WAIT:14,A,START,WAIT:3,A,START,WAIT:10": A then START
+  skips a scene. The first 25 s after it are the scripted walk. `FOV:n` changes the field of view.
 - Leftovers from Stranglehold to clean up in phase 6:
-  the FOV slider (no LP2 FOV hook yet), `assets/hd_textures` (Stranglehold's button icons,
+  `assets/hd_textures` (Stranglehold's button icons,
   only used behind GAME_JWSH).
 
 Test runs: `LP2_DUMP_FRAMES=<folder> LP2_DUMP_INTERVAL=5000` dumps the guest output as .ppm.

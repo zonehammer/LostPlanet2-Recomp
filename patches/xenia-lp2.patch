@@ -7361,10 +7361,10 @@ index 1f68826d5..cbdcd1d0a 100644
    const D3D12CommandProcessor& command_processor_;
 diff --git a/src/xenia/gpu/d3d12/lp2_colour.h b/src/xenia/gpu/d3d12/lp2_colour.h
 new file mode 100644
-index 000000000..cad8905ad
+index 000000000..3da2e6065
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/lp2_colour.h
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,218 @@
 +/**
 + * WET recomp: brightness / contrast / gamma / saturation (wet.ini, F1).
 + * Applied in the pass that already applies the game's gamma ramp to the front
@@ -7391,8 +7391,8 @@ index 000000000..cad8905ad
 +extern std::atomic<bool> lp2_refresh_memory_every_frame;
 +extern std::atomic<int> lp2_brightness, lp2_contrast, lp2_gamma,
 +    lp2_saturation;
-+// Screen filter (0 off, 1 gritty grain, 2 horror, 3 comic, 4 old film, 5 CRT,
-+// 6 night vision, 7 blood rage, 8 noir, 9 vivid)
++// Screen filter (0 off, 1 gritty grain, 2 horror, 3 comic, 5 CRT,
++// 6 night vision, 7 blood rage, 9 vivid; 4 and 8 are gone)
 +// and its strength in percent.
 +extern std::atomic<int> lp2_screen_filter, lp2_screen_filter_strength;
 +
@@ -7469,20 +7469,6 @@ index 000000000..cad8905ad
 +    o = saturate((o - 0.5f) * 1.35f + 0.5f);
 +    o = floor(o * 6.0f + 0.5f) / 6.0f;
 +    o *= l < 0.12f ? 0.4f : 1.0f;
-+  } else if (xe_filter == 4u) {
-+    // Old film: sepia, flicker, grain, scratches and a heavy vignette.
-+    float flicker = 1.0f + (FrHash(uint2(7u, 3u), xe_frame) - 0.5f) * 0.08f;
-+    o = float3(dot(c, float3(0.393f, 0.769f, 0.189f)),
-+               dot(c, float3(0.349f, 0.686f, 0.168f)),
-+               dot(c, float3(0.272f, 0.534f, 0.131f)));
-+    o = o * flicker + n * 0.10f;
-+    uint scratch = uint(FrHash(uint2(1u, 1u), xe_frame / 3u) * 997.0f);
-+    float sx = frac(float(scratch) / 997.0f) * float(xe_size.x);
-+    if (FrHash(uint2(2u, 5u), xe_frame / 3u) > 0.6f &&
-+        abs(float(p.x) - sx) < float(xe_size.y) / 720.0f) {
-+      o += 0.25f;
-+    }
-+    o *= lerp(0.45f, 1.0f, vig);
 +  } else if (xe_filter == 5u) {
 +    // CRT: scanlines about 360 per screen, aperture-grille tint, vignette.
 +    float scan = 0.5f + 0.5f * cos(uv.y * 360.0f * 6.2831853f);
@@ -7504,10 +7490,6 @@ index 000000000..cad8905ad
 +    o = saturate((c - 0.5f) * 1.2f + 0.5f);
 +    o = lerp(o, float3(o.r * 1.15f + 0.05f, o.g * 0.75f, o.b * 0.7f), 0.6f);
 +    o = lerp(o, float3(0.55f, 0.0f, 0.02f), saturate(edge * (0.7f + 0.5f * pulse)));
-+  } else if (xe_filter == 8u) {
-+    // Noir: black and white, hard contrast, light grain and vignette.
-+    o = saturate((l - 0.5f) * 1.45f + 0.5f).xxx + n * 0.05f;
-+    o *= lerp(0.5f, 1.0f, vig);
 +  } else if (xe_filter == 9u) {
 +    // Vivid: richer colour and a little extra contrast, nothing else.
 +    o = lerp(l.xxx, c, 1.35f);
