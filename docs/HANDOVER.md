@@ -179,3 +179,20 @@ the stick. Found from the game's own table names (`CameraSpeedTbl`, read by `sub
 - `LP2_AUTOPRESS` `MOUSE:x:y` feeds mouse counts; `LP2_MOUSE_TRACE=1` logs the camera; `LP2_NO_NATIVE_LOOK=1` turns it off.
 - Default keys follow the game's control type A:1 (`keybinds.h`). Settings files without `controls = 2` move every binding that
   is still on its old default to the new one.
+
+## Cheats
+
+`runtime/src/lp2_cheats.cpp` (its header comment has the functions and offsets): god mode, infinite ammo, thermal energy and
+Battle Gauge, live, in F1 > Cheats and the launcher. Each overrides the game's one function for that number and only turns away
+what is taken from the local players, their VS and its pilot.
+
+- The user tested them (18 Dec 2026) and was happy. Their log shows ammo, thermal energy and the Battle Gauge at work. It has no
+  god mode line, so god mode is not confirmed by a log.
+- The log says "Cheats: ... at work" the first time each one does something. `LP2_CHEAT_TRACE=1` logs every change.
+- `LP2_AUTOPRESS` steps: `CHEATS:n` (1 god, 2 ammo, 4 energy, 8 gauge), `HURT:n`, `SPEND:n`, `GAUGE:n`. Not run yet.
+
+## Pushing
+
+- The local tags v1.0.0 / v1.0.1 and `origin/main` are left over from the Stranglehold copy. Push `main` only, never `--tags`.
+- A new override of a guest function needs an empty twin in `ci/stub_ppc/ppc_recomp.0.cpp`, or GitHub's build fails to link.
+  Check with a separate build folder: `cmake -S . -B ..\build_ci -G Ninja -DLP2_CI_STUB=ON`.

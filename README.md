@@ -20,8 +20,32 @@ derived from the game is ever committed.
 
 ## Status
 
-Early work in progress. The game's code recompiles cleanly; the runtime does not boot the
-game yet. There is no release.
+Work in progress, playable from the start of the campaign. It boots, plays its logos and
+cutscenes, saves, and runs Episode 1 with sound. The whole campaign has not been played through
+yet, and there is no release: build it by hand, as below.
+
+Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
+`LostPlanet2Setup.exe` installer. Online play is not supported.
+
+## What's in it
+
+- **Frame rate:** 30 (the original), 40, 60, 120, 144, 165, 240, 360 or your monitor's. The game
+  runs at the same speed at every rate. V-Sync with even frame pacing.
+- **Resolution:** 720p, 1440p or 4K, in a window or fullscreen, with bilinear, AMD CAS, AMD FSR or
+  NVIDIA NIS scaling, FXAA or SMAA, and 16x texture filtering.
+- **Field of view:** 60 to 110 degrees (the game's own is 73).
+- **Button prompts:** Xbox, PlayStation or keyboard and mouse, changing as you switch device. The
+  picture on the controls screens follows.
+- **Controllers:** Xbox, PlayStation and others through SDL2, with rumble.
+- **Keyboard and mouse:** the mouse turns the camera directly, and every key can be changed.
+- **F1 menu and launcher:** made to match the game. Every setting is in both.
+- **Cheats:** god mode, infinite ammo, infinite thermal energy and infinite Battle Gauge. Off by
+  default, and they can be switched in the middle of a mission.
+- **Picture:** brightness, contrast, gamma, colour and five optional screen filters.
+- **Saves** are kept in `game\hdd`, with automatic backups and import from Xenia.
+- **Achievements** with pop-ups and a list.
+- **Languages:** English, German, French, Spanish and Italian.
+- A handheld preset, a shader cache, a controller test and a bug report button.
 
 ## Building by hand (Windows 10/11, 64-bit)
 
