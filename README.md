@@ -58,7 +58,7 @@ The first release.
 1. Download `LostPlanet2Setup.exe` from the
    [latest release](https://github.com/zonehammer/LostPlanet2-Recomp/releases/latest).
 2. Run it and choose your own Lost Planet 2 (Xbox 360) disc image. It downloads the build tools and
-   builds the game on your PC, so allow about 20 GB of free space and some time.
+   builds the game on your PC, so allow about 12 GB of free space and some time.
 
 The installer is new for this game and has not been tried on a clean PC yet. If it fails, build by
 hand as below and please report it.
@@ -70,7 +70,7 @@ hand as below and please report it.
    the latest **llvm-mingw** release (`llvm-mingw-<date>-ucrt-x86_64.zip` from
    [github.com/mstorsjo/llvm-mingw/releases](https://github.com/mstorsjo/llvm-mingw/releases)),
    unzipped to `C:\` or with its `bin` folder on your `PATH`.
-2. Build (about 20 GB of free space):
+2. Build (about 12 GB of free space):
 
    ```bat
    git clone https://github.com/zonehammer/LostPlanet2-Recomp.git
