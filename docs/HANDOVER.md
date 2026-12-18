@@ -1,0 +1,114 @@
+# Lost Planet 2 Recompiled: handover sheet
+
+For the next agent picking this up. Started 18 Dec 2026 from a copy of the Stranglehold repo
+(zonehammer/Stranglehold-recomp, version 1.0.1, itself built from Fracture 0.0.4), following
+the user's recomp playbook. Nothing is pushed until the user has built and checked it.
+
+## 1. What this is
+
+A native Windows port of **Lost Planet 2** (Xbox 360, Capcom, MT Framework, title ID
+`434307ED`), built like the user's other recomps (WET, Conan, Fight Night Champion, Dark
+Sector, Fracture, Splatterhouse, NeverDead, Stranglehold):
+
+- XenonRecomp translates the game's PowerPC code to C++ (`generated/ppc`).
+- Our runtime supplies the kernel/XAM layer (`runtime/src/kernel`).
+- Xenia's GPU and audio code (`thirdparty/xenia`, patched by `patches/`) renders and plays sound.
+
+Naming: LP2 for code and switches (`LP2_*` environment switches, `GAME_LP2`, `lp2::`
+namespace), LostPlanet2 for products and files (`LostPlanet2Recomp.exe`,
+`LostPlanet2Launcher.exe`, `LostPlanet2Setup.exe`, `lostplanet2.log`, `lostplanet2.ini`).
+
+Carried-over game code: Stranglehold's hooks stay in the tree behind `GAME_JWSH` (now 0) and
+compile out, like Fracture's behind `GAME_FR`. Files kept under their old names:
+`runtime/src/jwsh_fps.cpp`, `runtime/src/jwsh_mouselook.cpp`, `runtime/src/fr_pause.cpp`,
+`runtime/src/kernel/fr_imports.cpp` (generic imports). The rename was mechanical, so a comment
+that says "Lost Planet 2" inside a `GAME_JWSH` block (Tequila, Midway, Coalesced.ini, cheats)
+really means Stranglehold. Generic blocks turned on for LP2: adaptive_watch forced off and
+hidden, the console's startup notifications (xam.cpp).
+
+## 2. User's PC
+
+- Disc image: `G:\LostPlanet2-Recomp\Lost Planet 2 (World) (En,Ja,Fr,De,Es,It,Ko).iso`
+- Repo: `G:\LostPlanet2-Recomp\lostplanet2-recomp` -> https://github.com/zonehammer/LostPlanet2-Recomp
+  (not pushed yet).
+- Extracted disc: `game\extracted` (3114 files, 7.12 GB, game partition at 0xFD90000). Top
+  level: `default.xex`, `nativeXenon\` (arcLp2Xml 3.9 GB, arcXmlTmpXbox 1.9 GB, sound, movie,
+  sa, KazShader...), `AvatarAssetPack`, `nxeart`, `$SystemUpdate`.
+- User's art: `G:\LostPlanet2-Recomp\Icon.jpg`, `Github.jpg`, `image.jpg` (launcher icon and
+  banner still to be made from them; the launcher still has Stranglehold's look).
+- Build tools: llvm-mingw at `C:\llvm-mingw-20261020-ucrt-x86_64` (build.py finds it), CMake and
+  Ninja from pip.
+
+## 3. default.xex
+
+- Retail encrypted, basic compression. Decrypted image 0x1910000 bytes, base 0x82000000,
+  valid MZ/PE (`python tools\xex_unpack.py game\extracted\default.xex game\default`).
+- Sections: .rdata 82000600, .pdata 823E6E00 (0x5A070), **.text 82450000 (0x1181368)**,
+  eight **.embsec_** code sections 835D1400..83627800, .data 83630000, .tls, .XBMOVIE,
+  **.edata 83870000** (the xex exports something), .idata 83880000, .XBLD, .reloc.
+- Imports: 260 functions and 13 xboxkrnl variables (VdGlobalDevice, VdGlobalXamDevice,
+  KeCertMonitorData, KeDebugMonitorData, VdGpuClockInMHz, VdHSIOCalibrationLock,
+  ExThreadObjectType, XboxKrnlVersion, XexExecutableModuleHandle, ExEventObjectType,
+  KeTimeStampBundle, XboxHardwareInfo, ExLoadedCommandLine).
+- 37 imports not implemented yet (logging stubs from tools/gen_import_stubs.py): Io* device
+  calls, StfsCreateDevice / StfsControlDevice, NtDeviceIoControlFile, XexLoadImage /
+  XexLoadImageHeaders / XexUnloadImage, several NetDll_XNet*, XamShowKeyboardUI,
+  XamContentGetCreator / GetDeviceName, vsprintf and a few more. Implement as the boot log asks.
+
+## 4. Recompile (phase 3, done)
+
+Config in `config/`:
+- Register helpers (unique pattern matches, tools/find_helpers.py): savegprlr 0x827320C0,
+  restgprlr 0x82732110, savefpr 0x827327F0, restfpr 0x8273283C, savevmx 0x82733AE0 /
+  0x82733B74 (64), restvmx 0x82733D78 / 0x82733E0C (64).
+- setjmp 0x82737870 (no direct callers), longjmp 0x82737550 (3 callers): the same MSVC CRT
+  code as Stranglehold's, found by its byte pattern.
+- Switch tables: **XenonAnalyse finds none** (this compiler puts `slwi` between `lis` and
+  `addi`, which its patterns don't allow). All 1147 come from tools/find_jump_tables.py, which
+  evaluates each bctr symbolically and checks every target is inside the function. 0 inline
+  tables. 2466 other bctr sites are indirect tail calls.
+- About 500 functions widened by tools/fix_switch_bounds.py (5 passes). By hand: 0x8326BB68
+  runs to 0x8326BD20 (no .pdata there; the analyser split it into overlapping pieces), and
+  two "bdzf switches" with no .pdata (`mtctr r3` then a chain of `bdzf`, one per case):
+  0x829BA518 (0x4C) and 0x83141088 (0x30).
+- Result: 497 generated files (360 MB), no `// ERROR` lines, no unknown instructions, no
+  traps, 25 "falls through" tail calls. About 160 words at 0x835D10D0..0x835D1364 (data at the
+  end of .text) don't decode; those junk functions are never called.
+
+XenonRecomp patch changes for LP2 (patches/xenonrecomp-lp2.patch, on top of Stranglehold's):
+halfword VMX ops (vslh, vsrh, vsrah, vrlh, vspltish, vmaxsh, vminsh, vcmpgtsh[.],
+vcmpequh[.], vavguh, vadduhs, record form of vcmpgtuh), vsrab, vaddsbs, vsubuws,
+vpkswus[128], vpkshss[128], cror / crorc and ldux. MT Framework uses a lot of 16-bit vector
+code (vslh 3473 uses, vsrah 1375). These are written from the PowerPC manual and not yet
+checked against Xenia's implementations; check them first if the picture or physics look wrong.
+
+## 5. Next
+
+First boot (18 Dec 2026, local build on the user's PC): presents frames at 30 FPS from the
+start, plays the ESRB / Dolby / Soundelux logos, reaches PRESS START and the Campaign menu, and
+takes controller input (DualSense through SDL). 23 inline jump tables were added after the
+first run hit "Indirect call to 0x82515674" (a table right after its bctr).
+
+Open items seen so far:
+- "Failed to save game. Proceeding to the game without saving." Save content creation needs
+  work (XamContentGetCreator / XamContentGetDeviceName are stubs; check XamContentCreate).
+- The game calls NtSuspendThread on running threads in a tight loop (130k times in 30 ms
+  while loading the Guide); the runtime only counts suspends. It moves on, but check it.
+- 37 stubbed imports (section 3); NetDll_XNetGetBroadcastVersionStatus is polled constantly.
+- Leftovers from Stranglehold to clean up in phase 6: the launcher's red "lantern" theme,
+  the FOV slider (no LP2 FOV hook yet), `assets/hd_textures` (Stranglehold's button icons,
+  only used behind GAME_JWSH).
+
+Test runs: `LP2_DUMP_FRAMES=<folder> LP2_DUMP_INTERVAL=5000` dumps the guest output as .ppm.
+
+## 6. Rules from the user
+
+See the playbook: never commit game data or generated code; ask before pushing, before
+speculative tests and before long bug chases (30 minutes); one test build at a time with
+numbered checks and `set` switches; fetch the logs yourself and copy them aside; full
+Command Prompt commands every rebuild; full release notes with every release.
+
+## 7. Credits to keep in the README
+
+XenonRecomp, Xenia / Xenia Canary, FNC Reborn (fixes inherited through Fight Night).
+Lost Planet 2 is © Capcom.

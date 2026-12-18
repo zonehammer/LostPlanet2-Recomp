@@ -1,0 +1,7 @@
+// LostPlanet2Recomp.exe's icon; Xenia's window class loads MAINICON.
+MAINICON ICON "../launcher/game.ico"
+
+// Version info (Properties > Details).
+#define LP2_VI_DESCRIPTION "Lost Planet 2 Recompiled"
+#define LP2_VI_FILENAME    "LostPlanet2Recomp.exe"
+#include "../launcher/versioninfo.rc"

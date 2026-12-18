@@ -1,0 +1,26 @@
+# <icon|overlay> HASH width height [margin], then: rect PAD x y w h (pixels of the HD texture)
+icon B72D623C80CA893C 256 256
+rect A 0 8 256 248
+icon 84407D9149E4AF43 256 256
+rect B 0 8 256 248
+icon D939DB19B7182199 256 256
+rect Y 0 8 256 248
+overlay CCBCAE6943D35F14 1024 1024 4
+rect A 0 8 84 76
+rect B 88 8 84 76
+rect X 176 8 84 76
+rect Y 264 8 84 76
+rect START 352 8 84 76
+rect BACK 440 12 84 72
+rect RTHUMB 532 8 76 80
+rect LTHUMB 620 8 80 80
+rect RT 708 8 76 76
+rect LT 796 8 72 76
+rect RB 4 104 80 56
+rect LB 96 104 80 56
+overlay FFBED5C504562797 256 256 0
+rect @dpad_disc 0 0 240 240
+rect DPAD_UP 81 14 78 78
+rect DPAD_DOWN 81 148 78 78
+rect DPAD_LEFT 14 81 78 78
+rect DPAD_RIGHT 148 81 78 78

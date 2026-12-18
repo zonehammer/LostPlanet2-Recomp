@@ -1,0 +1,37 @@
+// Version-info block shared by LostPlanet2Recomp.exe, LostPlanet2Launcher.exe and LostPlanet2Setup.exe.
+// Windows shows it under Properties > Details, and antivirus heuristics trust an exe with
+// one more than an anonymous one. Include it from a .rc after defining:
+//   LP2_VI_DESCRIPTION  "..."   (FileDescription)
+//   LP2_VI_FILENAME     "..."   (OriginalFilename / InternalName)
+// lp2_version_rc.h (written by CMake from VERSION) supplies the numbers.
+#include <winver.h>
+#include "lp2_version_rc.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION    LP2_VER_MAJOR, LP2_VER_MINOR, LP2_VER_PATCH, 0
+ PRODUCTVERSION LP2_VER_MAJOR, LP2_VER_MINOR, LP2_VER_PATCH, 0
+ FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+ FILEFLAGS      0
+ FILEOS         VOS_NT_WINDOWS32
+ FILETYPE       VFT_APP
+ FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080904B0"
+        BEGIN
+            VALUE "CompanyName",      "zonehammer"
+            VALUE "FileDescription",  LP2_VI_DESCRIPTION
+            VALUE "FileVersion",      LP2_VER_STRING
+            VALUE "InternalName",     LP2_VI_FILENAME
+            VALUE "LegalCopyright",   "Lost Planet 2 Recompiled project (MIT). Lost Planet 2 is a trademark of its owners."
+            VALUE "OriginalFilename", LP2_VI_FILENAME
+            VALUE "ProductName",      "Lost Planet 2 Recompiled"
+            VALUE "ProductVersion",   LP2_VER_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0809, 1200
+    END
+END
