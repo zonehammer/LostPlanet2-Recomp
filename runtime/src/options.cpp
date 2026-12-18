@@ -234,7 +234,7 @@ namespace lp2::options
         std::fprintf(f, "contrast = %d\n", s_contrast.load());
         std::fprintf(f, "gamma = %d\n", s_gamma.load());
         std::fprintf(f, "saturation = %d\n", s_saturation.load());
-        std::fprintf(f, "# screen_filter: 0 off, 1 Hong Kong Grit (grain), 2 Tequila Time (drained, red kept), 3 Comic Ink, 4 Old Reel, 5 Arcade (CRT), 8 Noir, 9 Vivid; strength 0-100\n");
+        std::fprintf(f, "# screen_filter: 0 off, 1 Film Grit (grain), 2 Cold Front (drained, red kept), 3 Comic Ink, 4 Old Reel, 5 Arcade (CRT), 8 Noir, 9 Vivid; strength 0-100\n");
         std::fprintf(f, "screen_filter = %d\nscreen_filter_strength = %d\n", s_screenFilter.load(), s_screenFilterStrength.load());
 #if GAME_WET
         std::fprintf(f, "# film_grain: the game's film grain, 0 (off) to 100 (as designed)\n");
