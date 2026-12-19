@@ -34,8 +34,7 @@ hidden, the console's startup notifications (xam.cpp).
 - Extracted disc: `game\extracted` (3114 files, 7.12 GB, game partition at 0xFD90000). Top
   level: `default.xex`, `nativeXenon\` (arcLp2Xml 3.9 GB, arcXmlTmpXbox 1.9 GB, sound, movie,
   sa, KazShader...), `AvatarAssetPack`, `nxeart`, `$SystemUpdate`.
-- User's art: `G:\LostPlanet2-Recomp\Icon.jpg`, `Github.jpg`, `image.jpg` (launcher icon and
-  banner still to be made from them; the launcher still has Stranglehold's look).
+- User's art: `G:\LostPlanet2-Recomp\Icon.jpg`, `Github.jpg`, `image.jpg`.
 - Build tools: llvm-mingw at `C:\llvm-mingw-20261020-ucrt-x86_64` (build.py finds it), CMake and
   Ninja from pip.
 
@@ -143,6 +142,14 @@ options from top to bottom, then the buttons at the foot. ImGui only moves it in
 slider being dragged and the text entry screen. Call `Stop()` after any new control that isn't a `Row...` one,
 or the controller can't reach it. `LP2_MENU_TRACE=1` logs "F1 cursor: section / option" on every move; drive it
 with `LP2_AUTOPRESS` (`TAP:DOWN:0.3`, `HOLD:DOWN:1`, `MOVE:DOWN:0.15`).
+
+## Launcher
+
+`launcher/menu_ui.h` draws the main window like the F1 menu (GDI+): positions are on a 1920 x 1080 page that `K()`
+scales to the window. `BuildControls` in `launcher.cpp` lists the options; each is a control that answers the
+messages of a Win32 list, checkbox or slider. `theme.h` has the look of Setup and the smaller windows.
+`--snapshot file.png <section> <row>` saves a picture, and `LAUNCHER_TEST_SCREEN=1280x672@150` (work area @ Windows
+scaling in percent) makes it lay itself out for that screen.
 
 ## Button prompts
 

@@ -1,13 +1,12 @@
-// Lost Planet 2 launcher look, "E.D.N. III": night-blue panels, the teal of the
-// game's own menus for headings, checkboxes and sliders, and a thermal-orange Play
-// button, after launcher_banner.jpg. The F1 menu uses the same palette
-// (runtime/src/gpu/xenia_bridge.cpp, ApplyStyle). Names below still say "lava" for
-// the accent colour (kept from the Fracture launcher this comes from).
+// The look of Setup and the launcher's smaller windows: the charcoal, teal and
+// cut-corner buttons of the F1 menu (runtime/src/gpu/xenia_bridge.cpp, ApplyStyle);
+// orange for the main button. Names below still say "lava" for the accent colour
+// (kept from the Fracture launcher this comes from).
 //
 // Plain Win32: dark title bar (DWM), colours for statics / combo lists through
-// WM_CTLCOLOR*, buttons, checkboxes and sliders drawn here through
-// NM_CUSTOMDRAW, combo boxes in Windows' own dark style, and a banner drawn
-// in code (lacquer, gold cracks, the title) - nothing from the game.
+// WM_CTLCOLOR*, buttons, checkboxes and sliders drawn here through NM_CUSTOMDRAW,
+// combo boxes in Windows' own dark style. The launcher's main window is drawn by
+// menu_ui.h. Nothing here comes from the game.
 #pragma once
 
 #include <windows.h>
@@ -25,17 +24,17 @@
 
 namespace lp2::theme
 {
-    constexpr COLORREF kBg = RGB(9, 14, 21);           // night over the ice
-    constexpr COLORREF kPanel = RGB(17, 26, 37);       // a section's panel
-    constexpr COLORREF kEdge = RGB(38, 68, 84);        // borders, slider track
-    constexpr COLORREF kHover = RGB(27, 45, 60);
-    constexpr COLORREF kText = RGB(228, 238, 244);
-    constexpr COLORREF kDim = RGB(144, 168, 182);
-    constexpr COLORREF kDisabled = RGB(82, 98, 110);
-    constexpr COLORREF kLava = RGB(38, 190, 204);      // the game's menu teal (the accent)
-    constexpr COLORREF kLavaHot = RGB(128, 236, 240);  // lit teal, highlights
-    constexpr COLORREF kLavaDeep = RGB(8, 62, 74);     // dark teal
-    constexpr COLORREF kOnLava = RGB(6, 18, 26);       // text and ticks on the accent colour
+    constexpr COLORREF kBg = RGB(30, 33, 34);           // charcoal
+    constexpr COLORREF kPanel = RGB(42, 46, 48);       // a section's panel
+    constexpr COLORREF kEdge = RGB(84, 92, 95);        // borders, slider track
+    constexpr COLORREF kHover = RGB(44, 72, 74);
+    constexpr COLORREF kText = RGB(236, 240, 241);
+    constexpr COLORREF kDim = RGB(160, 168, 171);
+    constexpr COLORREF kDisabled = RGB(104, 110, 112);
+    constexpr COLORREF kLava = RGB(38, 210, 214);      // the game's menu teal (the accent)
+    constexpr COLORREF kLavaHot = RGB(150, 246, 244);  // lit teal, highlights
+    constexpr COLORREF kLavaDeep = RGB(12, 72, 76);     // dark teal
+    constexpr COLORREF kOnLava = RGB(8, 26, 28);       // text and ticks on the accent colour
     constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the thermal-orange Play button
 
     inline HBRUSH Brush(COLORREF c)
@@ -138,6 +137,39 @@ namespace lp2::theme
         }
         SelectObject(dc, oldFont);
         DeleteObject(bold);
+    }
+
+    // ---- The screen ----
+    // Everything fits on it, down to 1280 x 720 with a taskbar, whatever Windows' scaling.
+    struct Screen
+    {
+        int w, h;        // room for a window's inside
+        double scale;    // Windows' scaling (1 = 100%)
+        double fit;      // the same, or less so that a window of needW x needH fits
+        HFONT font;      // the message font, to match `fit`
+    };
+    inline Screen FitScreen(int needW, int needH)
+    {
+        HDC dc = GetDC(nullptr);
+        const double real = GetDeviceCaps(dc, LOGPIXELSY) / 96.0;
+        ReleaseDC(nullptr, dc);
+        RECT work{};
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        const int border = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+        Screen s{ int(work.right - work.left), int(work.bottom - work.top), real, real, nullptr };
+        // LAUNCHER_TEST_SCREEN=1280x672@150: as if this were the screen, to check small ones.
+        wchar_t test[64] = {};
+        int w = 0, h = 0, percent = 0;
+        if (GetEnvironmentVariableW(L"LAUNCHER_TEST_SCREEN", test, 64) && std::swscanf(test, L"%dx%d@%d", &w, &h, &percent) == 3 && percent > 0)
+            s = { w, h, percent / 100.0, percent / 100.0, nullptr };
+        s.w -= int(border * 2 * s.scale / real);
+        s.h -= int((GetSystemMetrics(SM_CYCAPTION) + border * 2) * s.scale / real);
+        s.fit = std::min({ s.scale, double(s.w) / needW, double(s.h) / needH });
+        NONCLIENTMETRICSW ncm{ sizeof(ncm) };
+        SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
+        ncm.lfMessageFont.lfHeight = LONG(std::lround(ncm.lfMessageFont.lfHeight * s.fit / real));
+        s.font = CreateFontIndirectW(&ncm.lfMessageFont);
+        return s;
     }
 
     // ---- Window chrome ----
@@ -256,18 +288,18 @@ namespace lp2::theme
              focus = cd.uItemState & CDIS_FOCUS, disabled = cd.uItemState & CDIS_DISABLED;
         bool primary = GetPropW(button, L"frPrimary") != nullptr;
         FillRect(dc, &r, Brush(BackOf(button)));
-        if (primary && !disabled)
+        // Flat, with a cut corner, as in the F1 menu.
         {
-            COLORREF top = down ? RGB(136, 60, 8) : hot ? RGB(226, 112, 26) : RGB(204, 92, 14);
-            COLORREF bottom = down ? RGB(82, 34, 4) : hot ? RGB(168, 72, 10) : RGB(140, 56, 6);
-            FillGradient(dc, r, top, bottom);
-            Frame(dc, r, hot ? RGB(255, 214, 150) : RGB(236, 138, 48));
-        }
-        else
-        {
-            RECT in = r;
-            FillRect(dc, &in, Brush(disabled ? kPanel : down ? kLavaDeep : hot ? kHover : RGB(23, 35, 48)));
-            Frame(dc, r, disabled ? kEdge : (hot || focus) ? kLava : kEdge);
+            const COLORREF back = BackOf(button), line = disabled ? kEdge : primary ? RGB(240, 132, 40) : kLava;
+            const double fill = disabled ? 0.10 : down ? 0.75 : primary ? (hot || focus ? 0.9 : 0.6) : hot || focus ? 0.5 : 0.14;
+            const int cut = std::max(4, int(r.bottom - r.top) / 4), x = r.right - 1, y = r.bottom - 1;
+            const POINT p[5] = { { r.left, r.top }, { x - cut, r.top }, { x, r.top + cut }, { x, y }, { r.left, y } };
+            HPEN pen = CreatePen(PS_SOLID, 1, Mix(back, line, hot || focus ? 1.0 : 0.6));
+            HGDIOBJ oldPen = SelectObject(dc, pen), oldBrush = SelectObject(dc, Brush(Mix(back, line, fill)));
+            Polygon(dc, p, 5);
+            SelectObject(dc, oldPen);
+            SelectObject(dc, oldBrush);
+            DeleteObject(pen);
         }
         wchar_t text[128] = {};
         GetWindowTextW(button, text, 128);
@@ -297,7 +329,7 @@ namespace lp2::theme
         if (radio)
         {
             HPEN ring = CreatePen(PS_SOLID, 1, disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge);
-            HGDIOBJ oldPen = SelectObject(dc, ring), oldBrush = SelectObject(dc, Brush(RGB(11, 18, 26)));
+            HGDIOBJ oldPen = SelectObject(dc, ring), oldBrush = SelectObject(dc, Brush(RGB(18, 20, 21)));
             Ellipse(dc, b.left, b.top, b.right, b.bottom);
             if (checked)
             {
@@ -313,7 +345,7 @@ namespace lp2::theme
         else if (checked && !disabled)
             FillGradient(dc, b, kLavaHot, kLava);
         else
-            FillRect(dc, &b, Brush(RGB(11, 18, 26)));
+            FillRect(dc, &b, Brush(RGB(18, 20, 21)));
         if (!radio)
             Frame(dc, b, disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge);
         if (checked && !radio)
@@ -412,329 +444,6 @@ namespace lp2::theme
             return false;
         out = CDRF_SKIPDEFAULT;
         return true;
-    }
-
-    // ---- Banner: cracked stone, lava in the cracks, the title ----
-    namespace detail
-    {
-        inline uint32_t Hash(int x, int y, uint32_t seed)
-        {
-            uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u + seed * 2246822519u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return h ^ (h >> 16);
-        }
-        inline double Noise(double x, double y, uint32_t seed)
-        {
-            int xi = int(std::floor(x)), yi = int(std::floor(y));
-            double fx = x - xi, fy = y - yi;
-            auto v = [&](int a, int b) { return (Hash(xi + a, yi + b, seed) & 0xFFFF) / 65535.0; };
-            double sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-            double top = v(0, 0) + (v(1, 0) - v(0, 0)) * sx, bottom = v(0, 1) + (v(1, 1) - v(0, 1)) * sx;
-            return top + (bottom - top) * sy;
-        }
-        inline double Fbm(double x, double y, uint32_t seed)
-        {
-            double sum = 0, amp = 0.5, total = 0;
-            for (int o = 0; o < 5; o++)
-            {
-                sum += Noise(x, y, seed + o * 17) * amp;
-                total += amp;
-                x *= 2.03;
-                y *= 2.03;
-                amp *= 0.5;
-            }
-            return sum / total;
-        }
-        struct Rng
-        {
-            uint32_t s;
-            double Next()
-            {
-                s ^= s << 13;
-                s ^= s >> 17;
-                s ^= s << 5;
-                return (s & 0xFFFFFF) / double(0x1000000);
-            }
-        };
-        // Box blur, run three times (about a Gaussian).
-        inline void Blur(std::vector<float>& a, int w, int h, int radius)
-        {
-            if (radius < 1)
-                return;
-            std::vector<float> tmp(a.size());
-            for (int pass = 0; pass < 3; pass++)
-            {
-                for (int y = 0; y < h; y++)
-                {
-                    double sum = 0;
-                    for (int x = -radius; x <= radius; x++)
-                        sum += a[y * w + std::clamp(x, 0, w - 1)];
-                    for (int x = 0; x < w; x++)
-                    {
-                        tmp[y * w + x] = float(sum / (2 * radius + 1));
-                        sum += a[y * w + std::min(x + radius + 1, w - 1)] - a[y * w + std::max(x - radius, 0)];
-                    }
-                }
-                for (int x = 0; x < w; x++)
-                {
-                    double sum = 0;
-                    for (int y = -radius; y <= radius; y++)
-                        sum += tmp[std::clamp(y, 0, h - 1) * w + x];
-                    for (int y = 0; y < h; y++)
-                    {
-                        a[y * w + x] = float(sum / (2 * radius + 1));
-                        sum += tmp[std::min(y + radius + 1, h - 1) * w + x] - tmp[std::max(y - radius, 0) * w + x];
-                    }
-                }
-            }
-        }
-        // White text on black in a w x h grey mask; returns the text's box.
-        inline RECT TextMask(std::vector<float>& mask, int w, int h, const wchar_t* text, const wchar_t* const* faces,
-                             int height, int weight, int spacing, int x, int y, bool centre)
-        {
-            BITMAPINFO bi{};
-            bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-            bi.bmiHeader.biWidth = w;
-            bi.bmiHeader.biHeight = -h;
-            bi.bmiHeader.biPlanes = 1;
-            bi.bmiHeader.biBitCount = 32;
-            void* bits = nullptr;
-            HDC dc = CreateCompatibleDC(nullptr);
-            HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-            RECT box{};
-            if (!bmp || !bits)
-            {
-                DeleteDC(dc);
-                return box;
-            }
-            HGDIOBJ oldBmp = SelectObject(dc, bmp);
-            HFONT font = nullptr;
-            for (int i = 0; faces[i] && !font; i++)
-            {
-                HFONT f = CreateFontW(-height, 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, 0,
-                                      ANTIALIASED_QUALITY, 0, faces[i]);
-                HGDIOBJ old = SelectObject(dc, f);
-                wchar_t got[LF_FACESIZE] = {};
-                GetTextFaceW(dc, LF_FACESIZE, got);
-                SelectObject(dc, old);
-                if (!_wcsicmp(got, faces[i]) || !faces[i + 1])
-                    font = f;
-                else
-                    DeleteObject(f);
-            }
-            HGDIOBJ oldFont = SelectObject(dc, font);
-            SetTextCharacterExtra(dc, spacing);
-            SetTextColor(dc, RGB(255, 255, 255));
-            SetBkMode(dc, TRANSPARENT);
-            SIZE size{};
-            GetTextExtentPoint32W(dc, text, int(wcslen(text)), &size);
-            TEXTMETRICW tm{};
-            GetTextMetricsW(dc, &tm);
-            int left = centre ? x - size.cx / 2 : x;
-            TextOutW(dc, left, y, text, int(wcslen(text)));
-            GdiFlush();
-            const uint8_t* p = static_cast<const uint8_t*>(bits);
-            for (int i = 0; i < w * h; i++)
-                mask[i] = std::max(mask[i], p[i * 4 + 1] / 255.0f);
-            box = { left, y + tm.tmInternalLeading, left + size.cx - spacing, y + tm.tmAscent };
-            SelectObject(dc, oldFont);
-            DeleteObject(font);
-            SelectObject(dc, oldBmp);
-            DeleteObject(bmp);
-            DeleteDC(dc);
-            return box;
-        }
-    }
-
-    // A w x h banner (device pixels); icon drawn at the left if given.
-    inline HBITMAP MakeBanner(int w, int h, HICON icon, const wchar_t* subtitle)
-    {
-        using namespace detail;
-        const double k = h / 150.0;   // drawn for 150 px high, scaled
-        std::vector<float> r(size_t(w) * h), g(r.size()), b(r.size());
-
-        // Rock: cold dark blue with grain, darker at the edges.
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                double n = Fbm(x / (46.0 * k), y / (46.0 * k), 7);
-                double grain = Noise(x / (2.2 * k), y / (2.2 * k), 99) - 0.5;
-                double nx = (x - w * 0.5) / (w * 0.62), ny = (y - h * 0.45) / (h * 0.95);
-                double vignette = std::clamp(1.0 - (nx * nx + ny * ny) * 0.75, 0.25, 1.0);
-                double v = (14 + n * 40 + grain * 9) * vignette;
-                size_t i = size_t(y) * w + x;
-                r[i] = float(v * 0.62);
-                g[i] = float(v * 0.95);
-                b[i] = float(v * 1.30);
-            }
-
-        // Cracks: branching random walks out from the title, teal light in them.
-        std::vector<float> core(r.size()), heat(r.size());
-        Rng rng{ 0x4A575348u };   // "LP2"
-        struct Walker { double x, y, angle, width; int steps; };
-        std::vector<Walker> walkers;
-        // They start around the title and run outwards, as if it broke the stone.
-        const double cx = w * 0.55, cy = h * 0.45;
-        for (int i = 0; i < 8; i++)
-        {
-            double angle = (i / 8.0) * 6.2832 + rng.Next() * 0.6;
-            walkers.push_back({ cx + std::cos(angle) * w * 0.27, cy + std::sin(angle) * h * 0.42, angle,
-                                (1.3 + rng.Next() * 1.3) * k, int((50 + rng.Next() * 70) * k) });
-        }
-        auto stamp = [&](double cx, double cy, double width) {
-            int rad = int(width + 2);
-            for (int y = int(cy) - rad; y <= int(cy) + rad; y++)
-                for (int x = int(cx) - rad; x <= int(cx) + rad; x++)
-                {
-                    if (x < 0 || y < 0 || x >= w || y >= h)
-                        continue;
-                    double d = std::hypot(x - cx, y - cy);
-                    float v = float(std::clamp(width * 0.5 + 0.6 - d, 0.0, 1.0));
-                    size_t i = size_t(y) * w + x;
-                    core[i] = std::max(core[i], v);
-                }
-        };
-        for (size_t i = 0; i < walkers.size() && i < 60; i++)
-        {
-            Walker wk = walkers[i];
-            for (int s = 0; s < wk.steps; s++)
-            {
-                wk.angle += (rng.Next() - 0.5) * 0.9;
-                // Stamped every half pixel along the step, so the line is solid.
-                int sub = std::max(1, int(std::ceil(4.0 * k)));
-                double dx = std::cos(wk.angle) * 2.0 * k / sub, dy = std::sin(wk.angle) * 2.0 * k / sub;
-                for (int j = 0; j < sub; j++)
-                {
-                    wk.x += dx;
-                    wk.y += dy;
-                    stamp(wk.x, wk.y, wk.width);
-                }
-                wk.width *= 0.993;
-                if (wk.x < -10 || wk.y < -10 || wk.x > w + 10 || wk.y > h + 10 || wk.width < 0.35)
-                    break;
-                if (rng.Next() < 0.025 && walkers.size() < 60)
-                    walkers.push_back({ wk.x, wk.y, wk.angle + (rng.Next() < 0.5 ? -1 : 1) * (0.5 + rng.Next() * 0.7),
-                                        wk.width * 0.6, int(wk.steps * 0.5) });
-            }
-        }
-        heat = core;
-        Blur(heat, w, h, std::max(2, int(5 * k)));
-        for (size_t i = 0; i < r.size(); i++)
-        {
-            double glow = std::min(1.0, heat[i] * 1.8);
-            double c = core[i] * 0.85;
-            // The stone darkens at the lip of a crack, then the glow and the molten core.
-            double lip = std::min(1.0, heat[i] * 6.0) * (1 - c);
-            r[i] = float(r[i] * (1 - 0.45 * lip) + glow * 20 + c * 120);
-            g[i] = float(g[i] * (1 - 0.45 * lip) + glow * 130 + c * 232);
-            b[i] = float(b[i] * (1 - 0.45 * lip) + glow * 145 + c * 238);
-        }
-
-        // Title.
-        static const wchar_t* const kTitleFaces[] = { L"Bahnschrift SemiBold Condensed", L"Impact", L"Arial Black",
-                                                      L"Arial", nullptr };
-        std::vector<float> title(r.size(), 0.0f);
-        int titleHeight = int(h * 0.50);
-        int iconSize = icon ? int(h * 0.62) : 0;
-        int titleX = w / 2 + iconSize / 3;
-        RECT box = TextMask(title, w, h, L"LOST PLANET 2", kTitleFaces, titleHeight, FW_BOLD, int(5 * k), titleX,
-                            int(h * 0.12), true);
-        std::vector<float> glow = title, edge = title;
-        Blur(glow, w, h, std::max(3, int(10 * k)));
-        Blur(edge, w, h, std::max(1, int(1.5 * k)));
-        int top = box.top, bottom = std::max(box.bottom, box.top + 1);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                size_t i = size_t(y) * w + x;
-                // Shadow / dark rim, then the outer glow.
-                double rim = std::clamp(edge[i] * 1.8 - title[i], 0.0, 1.0);
-                r[i] = float(r[i] * (1 - 0.7 * rim) + glow[i] * 14);
-                g[i] = float(g[i] * (1 - 0.7 * rim) + glow[i] * 112);
-                b[i] = float(b[i] * (1 - 0.7 * rim) + glow[i] * 128);
-                if (title[i] <= 0)
-                    continue;
-                // Fill: white ice at the top to deep teal at the bottom, with a little grain.
-                double t = std::clamp(double(y - top) / (bottom - top), 0.0, 1.0);
-                double grain = (Fbm(x / (6.0 * k), y / (6.0 * k), 31) - 0.5) * 22;
-                double fr, fg, fb;
-                if (t < 0.5)
-                {
-                    double u = t / 0.5;
-                    fr = 240 - u * 120;
-                    fg = 252 - u * 32;
-                    fb = 255 - u * 27;
-                }
-                else
-                {
-                    double u = (t - 0.5) / 0.5;
-                    fr = 120 - u * 100;
-                    fg = 220 - u * 100;
-                    fb = 228 - u * 90;
-                }
-                // Cracks show faintly through the letters.
-                double crack = std::min(1.0, core[i] * 0.7 + heat[i] * 0.2);
-                fr = fr * (1 - 0.4 * crack) + 8 * crack;
-                fg = fg * (1 - 0.4 * crack) + 50 * crack;
-                fb = fb * (1 - 0.4 * crack) + 60 * crack;
-                double a = title[i];
-                r[i] = float(r[i] * (1 - a) + (fr + grain) * a);
-                g[i] = float(g[i] * (1 - a) + (fg + grain * 0.6) * a);
-                b[i] = float(b[i] * (1 - a) + fb * a);
-            }
-
-        // Teal line along the bottom edge, brightest in the middle.
-        for (int y = h - std::max(2, int(3 * k)); y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                double t = 1 - std::abs(x - w * 0.5) / (w * 0.5);
-                size_t i = size_t(y) * w + x;
-                r[i] = float(r[i] * (1 - t) + 38 * t);
-                g[i] = float(g[i] * (1 - t) + 190 * t);
-                b[i] = float(b[i] * (1 - t) + 204 * t);
-            }
-
-        BITMAPINFO bi{};
-        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-        bi.bmiHeader.biWidth = w;
-        bi.bmiHeader.biHeight = -h;
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        void* bits = nullptr;
-        HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!bmp || !bits)
-            return bmp;
-        auto* p = static_cast<uint8_t*>(bits);
-        for (size_t i = 0; i < r.size(); i++)
-        {
-            p[i * 4 + 0] = uint8_t(std::clamp(b[i], 0.0f, 255.0f));
-            p[i * 4 + 1] = uint8_t(std::clamp(g[i], 0.0f, 255.0f));
-            p[i * 4 + 2] = uint8_t(std::clamp(r[i], 0.0f, 255.0f));
-            p[i * 4 + 3] = 255;
-        }
-
-        HDC dc = CreateCompatibleDC(nullptr);
-        HGDIOBJ old = SelectObject(dc, bmp);
-        if (icon)
-            DrawIconEx(dc, int(h * 0.16), (h - iconSize) / 2, icon, iconSize, iconSize, 0, nullptr, DI_NORMAL);
-        if (subtitle && *subtitle)
-        {
-            HFONT font = CreateFontW(-int(h * 0.105), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS, 0,
-                                     CLEARTYPE_QUALITY, 0, L"Segoe UI");
-            HGDIOBJ oldFont = SelectObject(dc, font);
-            SetTextCharacterExtra(dc, int(6 * k));
-            SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, RGB(198, 216, 226));
-            SIZE size{};
-            GetTextExtentPoint32W(dc, subtitle, int(wcslen(subtitle)), &size);
-            int x = box.right - size.cx + int(6 * k);
-            TextOutW(dc, std::max(0, x), box.bottom + int(h * 0.05), subtitle, int(wcslen(subtitle)));
-            SelectObject(dc, oldFont);
-            DeleteObject(font);
-        }
-        SelectObject(dc, old);
-        DeleteDC(dc);
-        return bmp;
     }
 
     // The window's client area as a PNG (PrintWindow, then WIC).

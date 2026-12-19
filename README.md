@@ -29,6 +29,13 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
+### What's new in 0.2.0
+
+- **New launcher:** drawn like the game's menus and the F1 menu, with the ring of sections, a help line
+  for every option and the arrow keys working throughout. Every setting is where the F1 menu has it.
+- **Fits small screens:** the launcher and its windows fit a 1280x720 screen at any Windows scaling.
+- Setup has the same colours.
+
 ### What's new in 0.1.3
 
 - **Much faster on the processor:** a build that once failed to configure kept that failure's empty
