@@ -29,6 +29,11 @@ yet. [Releases](https://github.com/zonehammer/LostPlanet2-Recomp/releases) have 
 Not tested yet: later episodes, split screen, playing on Linux, a handheld PC, and the
 `LostPlanet2Setup.exe` installer. Online play is not supported.
 
+### What's new in 0.2.1
+
+- **Controller support is back in the launcher.** The updated launcher in 0.2.0 removed it by accident.
+  D-pad or left stick moves, **A** selects, **B** goes back, **LB / RB** change section and **Start** plays.
+
 ### What's new in 0.2.0
 
 - **New launcher:** drawn like the game's menus and the F1 menu, with the ring of sections, a help line
