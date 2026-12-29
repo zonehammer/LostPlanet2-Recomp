@@ -3,7 +3,7 @@
 # Lost Planet 2 Recompiled
 
 <p align="center">
-  <a href="https://ko-fi.com/zonehammer"><img src="https://img.shields.io/badge/Tip%20me%20on%20Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Tip me on Ko-fi"></a>
+  <a href="https://ko-fi.com/zonehammer"><img src="docs/ko-fi.svg" alt="Brought back a favourite? These ports are free. If you're having fun, buy me a coffee and help fuel the next one: ko-fi.com/zonehammer" width="100%"></a>
 </p>
 
 A native Windows port of **Lost Planet 2** (Xbox 360, 2010, Capcom) made by **static
