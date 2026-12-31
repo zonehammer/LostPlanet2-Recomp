@@ -2,10 +2,6 @@
 
 # Lost Planet 2 Recompiled
 
-<p align="center">
-  <a href="https://ko-fi.com/zonehammer"><img src="docs/ko-fi.svg" alt="Brought back a favourite? These ports are free. If you're having fun, buy me a coffee and help fuel the next one: ko-fi.com/zonehammer" width="100%"></a>
-</p>
-
 A native Windows port of **Lost Planet 2** (Xbox 360, 2010, Capcom) made by **static
 recompilation**: the game's PowerPC code is translated to C++ and compiled for x64, then run on
 a small runtime that plays the part of the console. Graphics and audio use
@@ -143,3 +139,8 @@ Lost Planet 2 Recompiled's own code is released under the [MIT licence](LICENSE)
 third-party projects keep their own licences. This project contains no game code or assets and
 is intended for people who own a legitimate copy of Lost Planet 2. It is not affiliated with or
 endorsed by Capcom. Lost Planet is a trademark of Capcom.
+
+<p align="center">
+  Enjoying this port? You can help fuel the next one.<br><br>
+  <a href="https://ko-fi.com/zonehammer"><img src="docs/ko-fi-small.svg" alt="Support me on Ko-fi" width="230"></a>
+</p>
